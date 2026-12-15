@@ -163,10 +163,12 @@ token）、`messages`、`conversation_state`（摘要 + 游标）。角色卡不
 | 位置 | 是什么 | 进上下文？ |
 |---|---|---|
 | `docs/SOUL.md` + `docs/SKILL.md` | 编写用的完整设定（约 1.8 万字） | ❌ |
-| `server/person/`：`persona.yaml`(name/头像等) + `prompt.md`(正文 + `## 示例` + `## 末尾复述`) | 运行时实际使用的版本 | ✅ |
+| `server/person/`：`persona.yaml` + `prompt.md` + `avatar.png`（+ `glossary.toml`） | 运行时实际使用的版本；**内容目前照搬 LAPLACE Eidolon 的 `personas/milky-green`** | ✅ |
 
 不直接塞源文件的原因：实测每轮约 11k token、占 45% 上下文预算，且规则太多时模型只会抓住
 最突出的两三个特征，绝大多数不生效。
+
+当前 `prompt.md` 是 Eidolon 原文（不含 few-shot 示例和末尾硬规则）；之前那版带 `## 示例` / `## 末尾复述` 的内容还没融合回来 —— 解析器仍支持这两个保留分段。
 
 改人设流程：**直接改 `server/person/prompt.md`（或 `persona.yaml`）保存**——下次读取按 mtime 自动重载，不用重启、不用 seed。
 启动（或重载）日志会打印当前用量：
