@@ -163,7 +163,7 @@ token）、`messages`、`conversation_state`（摘要 + 游标）。角色卡不
 | 位置 | 是什么 | 进上下文？ |
 |---|---|---|
 | `docs/SOUL.md` + `docs/SKILL.md` | 编写用的完整设定（约 1.8 万字） | ❌ |
-| `server/person/`：`persona.yaml` + `prompt.md` + `avatar.png`（+ `glossary.toml`） | 运行时实际使用的版本；**内容目前照搬 LAPLACE Eidolon 的 `personas/milky-green`** | ✅ |
+| `server/person/`：`persona.yaml` + `prompt.md` + `avatar.png` + `glossary.toml` + `index/` + `references/outfits/` | 运行时实际使用的版本；**内容照搬 LAPLACE Eidolon 的 `personas/milky-green`** | ✅ |
 
 不直接塞源文件的原因：实测每轮约 11k token、占 45% 上下文预算，且规则太多时模型只会抓住
 最突出的两三个特征，绝大多数不生效。
@@ -171,18 +171,27 @@ token）、`messages`、`conversation_state`（摘要 + 游标）。角色卡不
 当前 `prompt.md` 是 Eidolon 原文（不含 few-shot 示例和末尾硬规则）；之前那版带 `## 示例` / `## 末尾复述` 的内容还没融合回来 —— 解析器仍支持这两个保留分段。
 
 改人设流程：**直接改 `server/person/prompt.md`（或 `persona.yaml`）保存**——下次读取按 mtime 自动重载，不用重启、不用 seed。
+每轮会在最前面自动加一段 system 前缀（照 Eidolon 的 `buildPersonaPrefix`）：
+
+```
+现在是 2026年12月15日 周二 21:19。如果用户问到时间或日期，根据这里的事实回答；不要主动念时间，除非话题相关。
+今天来花店的奶糖花叫「<GitHub login>」。聊天里可以自然地叫她/他的名字，但不要每句都重复，也不要主动念UID。
+```
+
+来源：`persona.yaml` 的 `identity.timezone` / `localViewerLine` / `fans`；观众名取当前登录用户。
+
 启动（或重载）日志会打印当前用量：
 
 ```
 [persona] 已加载「明前奶绿」：人设 196 token · 20 条示例 · 末尾复述 127 token
 ```
 
-**示例是风格的真正载体**，不是人设描述。模型学的是分布，不是形容词 ——
-给它三条 50 字的样本，写一百遍「短句为主」也压不住。所以 `person/prompt.md` 里
-20 条示例全部压在 **8~25 字**（平均 10 字），覆盖日常 / 被夸 / 越界 / 重复追问 / 冷场。
+**示例是风格的真正载体**，不是人设描述。模型学的是分布，不是形容词 —— 之前那版用
+30 条真实 SC 示例（8~25 字，覆盖日常/被夸/越界/重复追问/冷场）压住了助手腔；
+当前照搬版没有示例（Eidolon 原文不带 few-shot），要看效果差异就对比这两个版本。
 
-**`tail_prompt` 装的是硬规则**，放在历史之后（权重最高的位置），全是「禁止」：
-限长度、禁书面词、禁把话头交还给用户、被重复追问要不耐烦。
+之前那版的 `## 末尾复述` 装的是 9 条硬规则（限长度、禁词、不说「你们」、不交还话头等），
+放在历史之后权重最高的位置；当前照搬版没有，需要时可以贴回 `prompt.md`。
 
 > ⚠️ **许可证**：`SOUL.md` / `SKILL.md` 来自
 > [colourfulmaster/milkgreen-skill](https://github.com/colourfulmaster/milkgreen-skill)，

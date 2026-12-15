@@ -1,11 +1,15 @@
 // 角色卡：server/person/ 目录（结构照 LAPLACE Eidolon）。
 //
-//   persona.yaml   identity.name（shortName / fans / timezone 先留着，暂未用到）
-//   prompt.md      人设正文 + `## 示例` + `## 末尾复述`
+//   persona.yaml   identity.*（name / shortName / fans / summary / viewerLine /
+//                  localViewerLine / timezone）+ knowledge.*（facts / gate，暂未用到）
+//   prompt.md      人设正文（系统提示词）
 //   avatar.png     头像（自动找 avatar.{png,jpg,jpeg,webp}，通过 /api/persona/avatar 提供）
+//   glossary.toml  STT 词表（还没接语音识别，占位）
+//   references/    自拍参考图（还没接自拍，占位）
+//   index/         检索索引（还没接检索，占位）
 //
 // 文件就是唯一来源，改完保存即生效（按 mtime/大小 判断是否变化），不用重启、不用 seed。
-// 只有两个分段标题是保留的：`## 示例` 和 `## 末尾复述`。
+// 解析器仍支持 `## 示例` / `## 末尾复述` 两个保留分段（当前 prompt.md 是 Eidolon 原文，没有它们）。
 
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -15,6 +19,7 @@ import { estimateTokens } from './tokens.js';
 
 const DEFAULT_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../person');
 const AVATAR_EXTS = ['png', 'jpg', 'jpeg', 'webp'];
+const IDENTITY_KEYS = ['name', 'shortName', 'fans', 'summary', 'viewerLine', 'localViewerLine', 'timezone'];
 
 function personDir() {
     const raw = process.env.PERSONA_DIR;
@@ -24,7 +29,7 @@ function personDir() {
 
 let cache = null; // { stamp, persona }
 
-/* ────────── persona.yaml（只解析一层嵌套，够用）────────── */
+/* ────────── persona.yaml ────────── */
 
 function unquote(v) {
     const s = v.trim();
@@ -32,36 +37,82 @@ function unquote(v) {
     return s;
 }
 
+/** 很小的 YAML 解析器：够读 persona.yaml（一层嵌套 + 折叠/字面块标量）。 */
 function parseYaml(raw) {
+    const lines = raw.split('\n');
     const out = {};
     let section = null;
-    for (const line of raw.split('\n')) {
+
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
         const trimmed = line.trim();
         if (!trimmed || trimmed.startsWith('#')) continue;
+
         const indent = line.match(/^\s*/)[0].length;
         const m = /^([\w-]+):\s*(.*)$/.exec(trimmed);
         if (!m) continue;
+
+        let value = m[2];
+
+        // 块标量（>-、| 等）：把后面缩进更深的行收进来
+        if (/^[>|][-+]?\s*$/.test(value)) {
+            const baseIndent = indent;
+            const folded = value.startsWith('>');
+            const block = [];
+            let j = i + 1;
+            for (; j < lines.length; j++) {
+                const l = lines[j];
+                if (l.trim() === '') {
+                    block.push('');
+                    continue;
+                }
+                if (l.match(/^\s*/)[0].length <= baseIndent) break;
+                block.push(l.trim());
+            }
+            value = (folded ? block.join(' ') : block.join('\n')).trim();
+            i = j - 1;
+        } else {
+            value = unquote(value);
+        }
+
         if (indent === 0) {
-            if (!m[2]) {
+            if (m[2].trim() === '') {
                 section = out[m[1]] = {};
             } else {
-                out[m[1]] = unquote(m[2]);
+                out[m[1]] = value;
                 section = null;
             }
         } else if (section) {
-            section[m[1]] = unquote(m[2]);
+            section[m[1]] = value;
         }
     }
+
     return out;
 }
 
-function serializeYaml(identity) {
-    const lines = ['# 明前奶绿 的人设设置（字段命名照 LAPLACE Eidolon）', 'identity:'];
-    for (const key of ['name', 'shortName', 'fans', 'timezone']) {
-        if (identity[key] !== undefined && identity[key] !== '') lines.push(`  ${key}: ${identity[key]}`);
+function identityLines(identity) {
+    const lines = ['identity:'];
+    for (const key of IDENTITY_KEYS) {
+        const v = identity[key];
+        if (v !== undefined && v !== '') lines.push(`  ${key}: ${String(v).replace(/\s*\n\s*/g, ' ')}`);
     }
     if (identity.avatar) lines.push(`  avatar: ${identity.avatar}`);
-    return lines.join('\n') + '\n';
+    return lines;
+}
+
+/** 只替换 identity: 那一块，其余（knowledge / 注释）原样保留。 */
+function replaceIdentitySection(raw, lines) {
+    const all = raw.split('\n');
+    const start = all.findIndex((l) => /^identity:\s*$/.test(l));
+    if (start === -1) return `${lines.join('\n')}\n${raw ? '\n' + raw : ''}`;
+
+    let end = start + 1;
+    while (end < all.length) {
+        const l = all[end];
+        if (l.trim() !== '' && !l.startsWith(' ') && !l.startsWith('\t')) break;
+        end++;
+    }
+    return [...all.slice(0, start), ...lines, ...all.slice(end)].join('\n');
 }
 
 function findAvatar(dir) {
@@ -195,6 +246,15 @@ export function getPersona() {
         prompt,
         examples,
         tailPrompt,
+        identity: {
+            name: identity.name || '明前奶绿',
+            shortName: identity.shortName || '',
+            fans: identity.fans || '',
+            summary: identity.summary || '',
+            viewerLine: identity.viewerLine || '',
+            localViewerLine: identity.localViewerLine || '',
+            timezone: identity.timezone || 'Asia/Shanghai',
+        },
     };
 
     cache = { stamp, persona };
@@ -210,21 +270,80 @@ export function getPersona() {
 export function savePersona({ name, avatar, prompt, examples, tailPrompt }) {
     const dir = personDir();
     const yamlFile = join(dir, 'persona.yaml');
+    const rawYaml = existsSync(yamlFile) ? readFileSync(yamlFile, 'utf8') : '';
+
     let identity = {};
     try {
-        identity = parseYaml(readFileSync(yamlFile, 'utf8')).identity ?? {};
+        identity = parseYaml(rawYaml).identity ?? {};
     } catch {
         // 没有 yaml 就从空开始
     }
-    if (name) identity.name = name;
-    // 文件头像会优先于 identity.avatar；这里不把派生出来的 URL 写进 yaml
-    if (avatar !== undefined && avatar !== '/api/persona/avatar') identity.avatar = avatar;
 
-    writeFileSync(yamlFile, serializeYaml(identity), 'utf8');
+    let changed = false;
+    if (name && name !== identity.name) {
+        identity.name = name;
+        changed = true;
+    }
+    // 文件头像优先；不把派生出来的 URL 写进 yaml
+    if (avatar !== undefined && avatar !== '/api/persona/avatar' && avatar !== (identity.avatar ?? '')) {
+        identity.avatar = avatar;
+        changed = true;
+    }
+    if (changed) writeFileSync(yamlFile, replaceIdentitySection(rawYaml, identityLines(identity)), 'utf8');
+
     writeFileSync(join(dir, 'prompt.md'), serializePromptMarkdown({ prompt, examples, tailPrompt }), 'utf8');
 
     cache = null;
     return getPersona();
+}
+
+/* ────────── 每轮前缀（照 Eidolon 的 buildPersonaPrefix）────────── */
+
+function formatClock(now, timeZone) {
+    const fmt = new Intl.DateTimeFormat('zh-CN', {
+        timeZone,
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+    });
+    const p = Object.fromEntries(fmt.formatToParts(now).map((x) => [x.type, x.value]));
+    return `${p.year}年${p.month}月${p.day}日 ${p.weekday} ${p.hour}:${p.minute}`;
+}
+
+/**
+ * 每轮 system 前缀：时钟 +（登录用户时的）观众行。
+ * 对应 Eidolon 的「现在是 …」「今天来花店的奶糖花叫「xxx」」。
+ * 时间/日期必须给 —— 没有它「今天」「昨天」全都无法解析。
+ */
+export function buildPersonaPrefix({ viewerName = '', now = new Date() } = {}) {
+    const p = getPersona();
+    const tz = p.identity.timezone || 'Asia/Shanghai';
+    const lines = [];
+
+    try {
+        lines.push(
+            `现在是 ${formatClock(now, tz)}。如果用户问到时间或日期，根据这里的事实回答；不要主动念时间，除非话题相关。`,
+        );
+    } catch {
+        // 时区写错时不要炸掉整个对话
+    }
+
+    const raw = p.identity.localViewerLine || p.identity.viewerLine || '';
+    if (viewerName && raw) {
+        const line = raw
+            .replaceAll('{fans}', p.identity.fans || '观众')
+            .replaceAll('{viewer}', viewerName)
+            .replaceAll('{uid}', '');
+        if (line.trim()) {
+            lines.push(line + '聊天里可以自然地叫她/他的名字，但不要每句都重复，也不要主动念UID。');
+        }
+    }
+
+    return lines.join('\n');
 }
 
 /**

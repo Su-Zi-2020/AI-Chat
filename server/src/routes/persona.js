@@ -8,7 +8,7 @@ import { requireUser } from '../middleware/auth.js';
 
 const LIMITS = {
     name: 20,
-    prompt: 2000, // 人设正文：留够空间写硬约束（长度/禁词/边界）
+    prompt: 8000, // 人设正文：现在照搬 Eidolon 的 prompt.md 约 3.6k 字，留余量
     tailPrompt: 400, // 末尾复述：现在装的是「说话方式」的 8 条硬规则，比原来长
     avatar: 200, // emoji 或图片地址（/avatar.jpg、https://…）
     examples: 40, // 示例是风格的真正载体 —— 3 条覆盖不了长尾情境

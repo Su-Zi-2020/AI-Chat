@@ -209,7 +209,7 @@ POST /api/persona/save
 { "name": "小忆", "prompt": "……", "examples": [["用户说","她说"]], "tailPrompt": "……" }
 ```
 
-限制：`name` ≤20 字、`prompt` ≤2000 字、`tailPrompt` ≤400 字、`examples` ≤40 组且每组 ≤80 字。
+限制：`name` ≤20 字、`prompt` ≤8000 字、`tailPrompt` ≤400 字、`examples` ≤40 组且每组 ≤80 字。
 
 > 存储：角色卡来自 `server/person/`（`persona.yaml` + `prompt.md` + `avatar.*`，不进数据库）；
 > `/api/persona/save` 会把它写回 `prompt.md` / `persona.yaml`。头像：`GET /api/persona/avatar`。

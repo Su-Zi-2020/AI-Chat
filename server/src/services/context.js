@@ -5,7 +5,8 @@ import { config } from '../config/index.js';
 import { getDatabase } from '../db/index.js';
 import { estimateMessages, estimateTokens } from './tokens.js';
 import { complete } from './llm.js';
-import { personaMessages } from './persona.js';
+import { personaMessages, buildPersonaPrefix } from './persona.js';
+import usersDAO from '../db/dao/users.js';
 import { renderState } from './persona-state.js';
 
 const C = config.context;
@@ -83,12 +84,24 @@ function getState(userId) {
 // 上下文由若干个「块」拼成，每块只回答两件事：要不要出内容、占多少 token。
 // 加新能力（世界书、记忆）＝往 BEFORE/AFTER 列表里加一行，不用动装配逻辑。
 //
-//   [persona] [longterm] [day...] [state] [worldbook?] [memory?]   ← BEFORE_HISTORY
+//   [session] [persona] [longterm] [day...] [state] [worldbook?] [memory?]   ← BEFORE_HISTORY
 //   [history]                                                      ← 唯一可裁的块
 //   [tail]                                                         ← AFTER_HISTORY
 //
 // 为什么只有 history 可裁：人设裁了没人格，摘要裁了失忆，时间裁了不知道今天几号，
 // 复述裁了压不住助手腔 —— 它们都必须保底。
+
+// 每轮前缀（照 Eidolon）：时钟 + 「今天来花店的奶糖花叫「xxx」」
+function sessionBlock(ctx) {
+    let viewerName = '';
+    try {
+        viewerName = usersDAO.findById(ctx.userId)?.login ?? '';
+    } catch {
+        viewerName = '';
+    }
+    const content = buildPersonaPrefix({ viewerName });
+    return content ? { name: 'session', messages: [{ role: 'system', content }] } : null;
+}
 
 function personaBlock(ctx) {
     return { name: 'persona', messages: [ctx.persona.head] };
@@ -124,7 +137,7 @@ function tailBlock(ctx) {
     return { name: 'tail', messages: [ctx.persona.tail] };
 }
 
-const BEFORE_HISTORY = [personaBlock, longTermBlock, segmentBlocks, stateBlock];
+const BEFORE_HISTORY = [sessionBlock, personaBlock, longTermBlock, segmentBlocks, stateBlock];
 const AFTER_HISTORY = [tailBlock]; // 必须压到最后，防长上下文稀释
 
 // 一个工厂可以返回单个 block、null，或 block 数组（按天摘要就是一串）
