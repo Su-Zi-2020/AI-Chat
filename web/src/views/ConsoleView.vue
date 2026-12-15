@@ -50,6 +50,10 @@
                     <option v-for="v in ttsVoices" :key="v.id" :value="v.id">{{ v.label }}</option>
                 </select>
             </label>
+            <label class="field check">
+                <span class="label">显示表演提示 <em>[] / &lt;&gt;</em></span>
+                <input type="checkbox" v-model="showCues" />
+            </label>
             <span class="tip" v-if="savedTip">{{ savedTip }}</span>
             <p v-if="settingsError" class="error">{{ settingsError }}</p>
         </section>
@@ -116,15 +120,16 @@
                         </template>
                     </span>
                 </div>
-                <p class="item-text">{{ r.text }}</p>
+                <p class="item-text">{{ showCues ? r.text : stripDeliveryCues(r.text) }}</p>
             </article>
         </section>
     </div>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { ApiError, consoleChat, fetchConfig, fetchMe, saveSettings, ttsBlob } from '../api';
+import { stripDeliveryCues } from '../delivery-cues';
 import VoiceIcon from '../components/VoiceIcon.vue';
 
 const text = ref('');
@@ -138,6 +143,10 @@ const ttsVoices = ref([]);
 const savedTip = ref('');
 const settingsError = ref('');
 const denied = ref(false);
+const showCues = ref(localStorage.getItem('console-show-cues') === '1');
+
+// 开关直接存 localStorage —— 这是控制台的显示偏好，不用走后端设置
+watch(showCues, (v) => localStorage.setItem('console-show-cues', v ? '1' : '0'));
 const busy = ref(false);
 const error = ref('');
 const results = ref([]); // 仅本次会话，不落库
@@ -422,6 +431,9 @@ header {
 }
 .settings .field { min-width: 220px; flex: 1; }
 .settings .tip { color: #5fbf8f; font-size: 12px; align-self: center; }
+.settings .check { flex-direction: row; align-items: center; gap: 8px; min-width: 0; flex: 0 0 auto; }
+.settings .check .label { white-space: nowrap; }
+.settings .check input { width: 16px; height: 16px; accent-color: #5fbf8f; }
 
 .panel {
     display: flex;
