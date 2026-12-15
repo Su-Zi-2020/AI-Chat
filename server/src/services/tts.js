@@ -28,17 +28,21 @@ const REPLACEMENTS = [
     ['（咳嗽）', '咳咳'],
 ];
 
-/** 清洗成 TTS 能读的文字：语气标记转感叹词，去掉括号动作和 Markdown 符号 */
+/** 清洗成 TTS 能读的文字：语气标记转感叹词，去掉（ ）动作和 Markdown 符号。
+ *  表演提示（[] 和 <emphasis>/<whisper>）是给 drama-3 / s3 的，必须原样留下。 */
 export function cleanTtsText(text = '') {
     let out = text;
     for (const [from, to] of REPLACEMENTS) out = out.split(from).join(to);
 
     return out
-        .replace(/[（【\[][^）】\]]*[）】\]]/g, '')
+        // 中文圆括号 / 方头括号里的动作提示（不是她说的话）→ 去掉；英文方括号 [] 是表演提示，保留
+        .replace(/[（【][^）】]*[）】]/g, '')
         .replace(/\([^)]*\)/g, '')
+        // Markdown 符号；不要动 < >（尖括号是表演标签）
         .replace(/\*{1,3}/g, '')
-        .replace(/[*#`>_~]/g, '')
-        .replace(/\s+/g, ' ')
+        .replace(/[#`_~]/g, '')
+        .replace(/[ \t]+/g, ' ')
+        .replace(/\s*\n+\s*/g, ' ')
         .trim()
         .replace(/([唉啧切]){2,}/g, '$1');
 }

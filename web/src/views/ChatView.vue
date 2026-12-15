@@ -50,7 +50,7 @@
                             @click="toggleSpeak(m)"
                         ><VoiceIcon :state="m.playState || 'idle'" /></button>
                     </div>
-                    <div class="bubble">{{ m.content }}</div>
+                    <div class="bubble">{{ m.role === 'assistant' ? stripDeliveryCues(m.content) : m.content }}</div>
                 </div>
             </main>
 
@@ -75,6 +75,7 @@
 import { nextTick, onMounted, ref } from 'vue';
 import { ApiError, clearMessages, fetchConfig, fetchMessages, fetchMe, fetchPersona, logout, streamChat, ttsBlob } from '../api';
 import VoiceIcon from '../components/VoiceIcon.vue';
+import { stripDeliveryCues } from '../delivery-cues';
 
 const messages = ref([]); // 消息列表：{ role, content }
 const input = ref(''); // 输入框内容

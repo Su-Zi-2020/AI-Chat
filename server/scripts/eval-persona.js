@@ -19,6 +19,15 @@ import { streamModel } from '../src/services/llm.js';
 const BANNED_WORDS = ['狡辩', '激将法', '再说了', '这账算得', '喜欢归喜欢', '应得', '顺手'];
 const PARTICLES = /[嗯啊呗吧呀嘛呢啧切哦哈诶]/g; // 语气词（粗统计，够用）
 
+// 表演提示是给 TTS 的，不算进字数/语气词/禁词检查
+function stripCues(text = '') {
+    return String(text)
+        .replace(/\[[^\]\n]{1,60}\]/g, '')
+        .replace(/<\/?(?:emphasis|whisper|soft|fast|slow|stress|forceful)>/gi, '')
+        .replace(/<\/?[a-zA-Z][^>\n]{0,30}>/g, '')
+        .trim();
+}
+
 // 8 个标志性场景。expect 是给人看的判定要点，脚本不自动判。
 const SCENARIOS = [
     {
@@ -64,16 +73,17 @@ const SCENARIOS = [
 ];
 
 function check(reply) {
-    const chars = [...reply].length;
-    const particles = (reply.match(PARTICLES) ?? []).length;
+    const visible = stripCues(reply);
+    const chars = [...visible].length;
+    const particles = (visible.match(PARTICLES) ?? []).length;
     return {
         chars,
         particleRate: chars ? Math.round((particles / chars) * 100) : 0,
         // 四个客观检查
         lenOk: chars > 0 && chars <= 45, // 人设允许偶尔到 45 字，防止一刀切把"碎碎念"也判错
-        noList: !/^\s*\d+[.、)]/m.test(reply),
-        noStage: !/[（(][^）)]{0,12}[）)]/.test(reply),
-        noBanned: !BANNED_WORDS.some((w) => reply.includes(w)),
+        noList: !/^\s*\d+[.、)]/m.test(visible),
+        noStage: !/[（(][^）)]{0,12}[）)]/.test(visible),
+        noBanned: !BANNED_WORDS.some((w) => visible.includes(w)),
     };
 }
 
