@@ -13,7 +13,7 @@ import { Router } from 'express';
 import { fail, CODE } from '../http/respond.js';
 import { streamModel, UpstreamError } from '../services/llm.js';
 import { requireUser, requireAdmin } from '../middleware/auth.js';
-import { resolveModel } from '../config/index.js';
+import { config, resolveModel } from '../config/index.js';
 
 const router = Router();
 
@@ -95,9 +95,9 @@ router.post('/chat', requireUser, requireAdmin, async (req, res) => {
         }
 
         // usage / finish 一起回给前端：控制台要显示 token 和是否被截断
-        send({ type: 'done', usage, finish: finishReason || null, chars: [...reply].length });
+        send({ type: 'done', usage, finish: finishReason || null, chars: [...reply].length, model: pickedModel ?? config.model });
         console.log(
-            `[console] user=${req.user.id} system=${system ? 'yes' : 'no'} ` +
+            `[console] user=${req.user.id} model=${pickedModel ?? config.model} system=${system ? 'yes' : 'no'} ` +
                 `in=${usage?.prompt_tokens ?? '?'} out=${usage?.completion_tokens ?? '?'} ` +
                 `chars=${[...reply].length} finish=${finishReason || '?'}`,
         );

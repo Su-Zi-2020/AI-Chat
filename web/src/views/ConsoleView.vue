@@ -106,6 +106,7 @@
                             · {{ r.chars }} 字
                         </template>
                         <template v-else>
+                            <template v-if="r.model">· {{ r.model }} </template>
                             {{ r.ms }} ms
                             <template v-if="r.firstMs">· 首字 {{ r.firstMs }} ms</template>
                             <template v-if="r.chars">· {{ r.chars }} 字</template>
@@ -317,6 +318,7 @@ async function doChat() {
             chars: res.chars,
             usage: res.usage,
             finish: res.finish,
+            model: res.model,
         });
 
         if (!res.text.trim()) error.value = '模型返回了空正文（可能是 max_tokens 被思考用光了）';

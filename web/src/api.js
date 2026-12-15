@@ -185,7 +185,7 @@ export async function consoleChat({ text, system = '', model, onDelta, signal })
     const decoder = new TextDecoder();
     let buf = '';
     let full = '';
-    let meta = { usage: null, finish: null, chars: 0 };
+    let meta = { usage: null, finish: null, chars: 0, model: null };
 
     while (true) {
         const { done, value } = await reader.read();
@@ -207,7 +207,7 @@ export async function consoleChat({ text, system = '', model, onDelta, signal })
                 onDelta?.(payload.delta);
             }
             if (payload.type === 'done') {
-                meta = { usage: payload.usage ?? null, finish: payload.finish ?? null, chars: payload.chars ?? 0 };
+                meta = { usage: payload.usage ?? null, finish: payload.finish ?? null, chars: payload.chars ?? 0, model: payload.model ?? null };
                 return { text: full, ...meta };
             }
         }
