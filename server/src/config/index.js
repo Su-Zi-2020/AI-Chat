@@ -83,6 +83,7 @@ export const config = {
         models: [
             { id: 's3-pro-free', label: 'S3 Pro Free（免费 / 慢）' },
             { id: 's3-pro', label: 'S3 Pro（收费 / 快）' },
+            { id: 'drama-3', label: 'Drama 3' },
         ],
     },
 
