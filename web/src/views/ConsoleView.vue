@@ -51,6 +51,10 @@
                 </select>
             </label>
             <label class="field check">
+                <span class="label">套人设 <em>prompt + 示例</em></span>
+                <input type="checkbox" v-model="usePersona" />
+            </label>
+            <label class="field check">
                 <span class="label">显示表演提示 <em>[] / &lt;&gt;</em></span>
                 <input type="checkbox" v-model="showCues" />
             </label>
@@ -144,9 +148,11 @@ const savedTip = ref('');
 const settingsError = ref('');
 const denied = ref(false);
 const showCues = ref(localStorage.getItem('console-show-cues') === '1');
+const usePersona = ref(localStorage.getItem('console-use-persona') === '1');
 
 // 开关直接存 localStorage —— 这是控制台的显示偏好，不用走后端设置
 watch(showCues, (v) => localStorage.setItem('console-show-cues', v ? '1' : '0'));
+watch(usePersona, (v) => localStorage.setItem('console-use-persona', v ? '1' : '0'));
 const busy = ref(false);
 const error = ref('');
 const results = ref([]); // 仅本次会话，不落库
@@ -312,6 +318,7 @@ async function doChat() {
             text: t,
             system: system.value.trim(),
             model: model.value || undefined,
+            persona: usePersona.value,
             signal: controller.signal,
             onDelta: (d) => {
                 if (firstMs === null) firstMs = Math.round(performance.now() - t0);

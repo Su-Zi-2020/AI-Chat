@@ -14,6 +14,7 @@ import { fail, CODE } from '../http/respond.js';
 import { streamModel, UpstreamError } from '../services/llm.js';
 import { requireUser, requireAdmin } from '../middleware/auth.js';
 import { config, resolveModel } from '../config/index.js';
+import { personaMessages } from '../services/persona.js';
 
 const router = Router();
 
@@ -31,15 +32,24 @@ router.post('/chat', requireUser, requireAdmin, async (req, res) => {
     }
 
     const system = typeof req.body?.system === 'string' ? req.body.system.trim().slice(0, MAX_SYSTEM) : '';
+    // 可选：套当前人设（prompt + 示例 + 末尾复述），但仍不读历史/记忆、不写库
+    const usePersona = req.body?.persona === true;
 
     const pickedModel = resolveModel(req.body?.model);
     if (req.body?.model && !pickedModel) {
         return fail(res, 400, CODE.BAD_PARAM, '不支持的 model');
     }
 
-    // 唯一和对话页一样的地方：只有这两条消息，没有别的
+    // 现在和对话页一样的地方：人设那一段；历史/记忆仍然不读
     const messages = [];
-    if (system) messages.push({ role: 'system', content: system });
+    if (usePersona) {
+        const p = personaMessages();
+        messages.push(p.head);
+        if (system) messages.push({ role: 'system', content: system });
+        if (p.tail) messages.push(p.tail);
+    } else if (system) {
+        messages.push({ role: 'system', content: system });
+    }
     messages.push({ role: 'user', content: text });
 
     const controller = new AbortController();

@@ -166,11 +166,11 @@ export async function streamChat({ text, onDelta, signal }) { // 流式对话：
  *
  * @returns {Promise<{text:string, usage:object|null, finish:string|null, chars:number}>}
  */
-export async function consoleChat({ text, system = '', model, onDelta, signal }) {
+export async function consoleChat({ text, system = '', model, persona = false, onDelta, signal }) {
     const res = await fetch('/api/console/chat', {
         method: 'POST',
         headers: JSON_HEADERS,
-        body: JSON.stringify({ text, system, model }),
+        body: JSON.stringify({ text, system, model, persona }),
         signal,
     });
 
