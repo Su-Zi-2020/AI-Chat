@@ -44,9 +44,10 @@ export const config = {
 
     // 单条回复的 token 安全上限（防跑飞，不是精确长度开关）。
     // 注意：当前模型是推理模型，max_tokens 是「思考 + 正文」共用的预算。
-    // 实测 reasoning 波动很大（55~296 token），设小了正文会被挤成空 —— 后端已把
-    // 空回复转成 error 帧且不写历史。想控制回复长短，主要靠 prompt 里的硬约束。
-    streamMaxTokens: Number(process.env.STREAM_MAX_TOKENS ?? 800),
+    // 实测 reasoning 波动很大（55~800+ token）—— 设 800 时出现过把预算全花在思考上、
+    // 正文为空的回复。所以默认给 1600：够思考也有余量给正文；空回复仍会转成 error 帧且不写历史。
+    // 想控制回复长短，主要靠 prompt 里的硬约束。
+    streamMaxTokens: Number(process.env.STREAM_MAX_TOKENS ?? 1600),
 
     // 回复里的换行怎么处理（详见 services/llm.js 顶部注释）：
     //   'truncate' 到换行就停 —— 省 token，但会把「想列 3 点」砍成只剩 1 点
