@@ -14,9 +14,6 @@
                 </div>
                 <div class="actions">
                     <a v-if="user && user.isAdmin" class="link" href="#console" title="不套设定卡，直接测模型 / 测语音">控制台</a>
-                    <label class="link cue-toggle" title="显示/隐藏回复里的 [表演提示] 与 <尖括号> 标签">
-                        <input type="checkbox" v-model="showCues" /> 表演提示
-                    </label>
                     <template v-if="user">
                         <span class="who">{{ user.login }}</span>
                         <button class="link danger" :disabled="streaming" @click="doClear">清空</button>
@@ -53,7 +50,7 @@
                             @click="toggleSpeak(m)"
                         ><VoiceIcon :state="m.playState || 'idle'" /></button>
                     </div>
-                    <div class="bubble">{{ m.role === 'assistant' && !showCues ? stripDeliveryCues(m.content) : m.content }}</div>
+                    <div class="bubble">{{ m.role === 'assistant' ? stripDeliveryCues(m.content) : m.content }}</div>
                 </div>
             </main>
 
@@ -75,13 +72,11 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, ref, watch } from 'vue';
+import { nextTick, onMounted, ref } from 'vue';
 import { ApiError, clearMessages, fetchConfig, fetchMessages, fetchMe, fetchPersona, logout, streamChat, ttsBlob } from '../api';
 import VoiceIcon from '../components/VoiceIcon.vue';
 import { stripDeliveryCues } from '../delivery-cues';
 
-const showCues = ref(localStorage.getItem('chat-show-cues') === '1'); // 是否在气泡里显示表演提示
-watch(showCues, (v) => localStorage.setItem('chat-show-cues', v ? '1' : '0'));
 const messages = ref([]); // 消息列表：{ role, content }
 const input = ref(''); // 输入框内容
 const streaming = ref(false); // 是否正在接收流式回复
@@ -454,8 +449,6 @@ header {
     text-decoration: none;
 }
 .link:hover { border-bottom-color: #cfe7d8; color: #2f5d4a; }
-.cue-toggle { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; border-bottom: 1px dashed transparent; }
-.cue-toggle input { width: 14px; height: 14px; accent-color: #5fbf8f; margin: 0; }
 .link.danger:hover { color: #c0574f; border-bottom-color: #e7c3c0; }
 .link:disabled { opacity: 0.4; cursor: not-allowed; }
 
