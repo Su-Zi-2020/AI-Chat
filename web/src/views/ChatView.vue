@@ -50,7 +50,7 @@
                             @click="toggleSpeak(m)"
                         ><VoiceIcon :state="m.playState || 'idle'" /></button>
                     </div>
-                    <div class="bubble">{{ m.role === 'assistant' ? stripDeliveryCues(m.content) : m.content }}</div>
+                    <div class="bubble">{{ m.role === 'assistant' && !showCues ? stripDeliveryCues(m.content) : m.content }}</div>
                 </div>
             </main>
 
@@ -72,11 +72,17 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, ref } from 'vue';
+import { nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { ApiError, clearMessages, fetchConfig, fetchMessages, fetchMe, fetchPersona, logout, streamChat, ttsBlob } from '../api';
 import VoiceIcon from '../components/VoiceIcon.vue';
 import { stripDeliveryCues } from '../delivery-cues';
 
+// 表演提示的显示开关在控制台里（都在控制台才叫"设置"）；
+// 这里只是读同一个 localStorage key，不提供界面。默认隐藏。
+const showCues = ref(localStorage.getItem('show-delivery-cues') === '1');
+const onCuesStorage = (e) => {
+    if (e.key === 'show-delivery-cues') showCues.value = e.newValue === '1';
+};
 const messages = ref([]); // 消息列表：{ role, content }
 const input = ref(''); // 输入框内容
 const streaming = ref(false); // 是否正在接收流式回复
@@ -310,6 +316,7 @@ async function doLogout() {
 }
 
 onMounted(async () => {
+    window.addEventListener('storage', onCuesStorage);
     const [cfg, p] = await Promise.all([fetchConfig(), fetchPersona().catch(() => null)]);
     maxInputChars.value = cfg.maxInputChars ?? 2000;
     if (p) {
@@ -331,6 +338,8 @@ onMounted(async () => {
     scrollToBottom();
     inputEl.value?.focus();
 });
+
+onUnmounted(() => window.removeEventListener('storage', onCuesStorage));
 </script>
 
 <style scoped>

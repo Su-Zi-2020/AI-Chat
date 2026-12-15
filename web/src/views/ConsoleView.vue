@@ -147,11 +147,11 @@ const ttsVoices = ref([]);
 const savedTip = ref('');
 const settingsError = ref('');
 const denied = ref(false);
-const showCues = ref(localStorage.getItem('console-show-cues') === '1');
+const showCues = ref(localStorage.getItem('show-delivery-cues') === '1');
 const usePersona = ref(localStorage.getItem('console-use-persona') === '1');
 
 // 开关直接存 localStorage —— 这是控制台的显示偏好，不用走后端设置
-watch(showCues, (v) => localStorage.setItem('console-show-cues', v ? '1' : '0'));
+watch(showCues, (v) => localStorage.setItem('show-delivery-cues', v ? '1' : '0'));
 watch(usePersona, (v) => localStorage.setItem('console-use-persona', v ? '1' : '0'));
 const busy = ref(false);
 const error = ref('');
