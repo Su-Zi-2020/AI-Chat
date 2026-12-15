@@ -9,13 +9,13 @@
 
 import { Router } from 'express';
 import { success, fail, CODE } from '../http/respond.js';
-import { requireUser } from '../middleware/auth.js';
+import { requireUser, requireAdmin } from '../middleware/auth.js';
 import { config, resolveModel } from '../config/index.js';
 import { setSetting, getSettings } from '../db/settings.js';
 
 const router = Router();
 
-router.post('/', requireUser, (req, res) => {
+router.post('/', requireUser, requireAdmin, (req, res) => {
     const { chatModel, ttsModel } = req.body ?? {};
 
     if (chatModel !== undefined) {

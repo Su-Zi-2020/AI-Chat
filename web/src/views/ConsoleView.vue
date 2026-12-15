@@ -1,5 +1,19 @@
 <template>
-    <div class="console">
+    <div v-if="denied" class="console">
+        <header>
+            <div class="brand">
+                <span class="dot"></span>
+                <div>
+                    <div class="title">控制台</div>
+                    <div class="sub">仅对部分用户开放</div>
+                </div>
+            </div>
+            <a class="link" href="#">← 返回对话</a>
+        </header>
+        <p class="note">你没有权限使用控制台。请联系管理员把你的 GitHub 账号加入白名单。</p>
+    </div>
+
+    <div v-else class="console">
         <header>
             <div class="brand">
                 <span class="dot"></span>
@@ -103,7 +117,7 @@
 
 <script setup>
 import { onMounted, ref } from 'vue';
-import { ApiError, consoleChat, fetchConfig, saveSettings, ttsBlob } from '../api';
+import { ApiError, consoleChat, fetchConfig, fetchMe, saveSettings, ttsBlob } from '../api';
 import VoiceIcon from '../components/VoiceIcon.vue';
 
 const text = ref('');
@@ -114,6 +128,7 @@ const ttsModel = ref('');
 const ttsModels = ref([]);
 const savedTip = ref('');
 const settingsError = ref('');
+const denied = ref(false);
 const busy = ref(false);
 const error = ref('');
 const results = ref([]); // 仅本次会话，不落库
@@ -322,6 +337,14 @@ function clearResults() {
 
 onMounted(async () => {
     player.volume = 1;
+    // 先看权限：不在白名单里就不加载后面那些（接口也会 403）
+    try {
+        const me = await fetchMe();
+        if (!me?.isAdmin) { denied.value = true; return; }
+    } catch {
+        denied.value = true;
+        return;
+    }
     const cfg = await fetchConfig();
     models.value = cfg.models ?? [];
     model.value = cfg.chatModel ?? cfg.model ?? '';

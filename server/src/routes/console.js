@@ -12,7 +12,7 @@
 import { Router } from 'express';
 import { fail, CODE } from '../http/respond.js';
 import { streamModel, UpstreamError } from '../services/llm.js';
-import { requireUser } from '../middleware/auth.js';
+import { requireUser, requireAdmin } from '../middleware/auth.js';
 import { resolveModel } from '../config/index.js';
 
 const router = Router();
@@ -20,7 +20,7 @@ const router = Router();
 const MAX_TEXT = 4000; // 比对话页宽松，测试时常贴长段
 const MAX_SYSTEM = 2000;
 
-router.post('/chat', requireUser, async (req, res) => {
+router.post('/chat', requireUser, requireAdmin, async (req, res) => {
     const raw = req.body?.text;
     if (typeof raw !== 'string') return fail(res, 400, CODE.BAD_PARAM, 'text 必须是字符串');
 

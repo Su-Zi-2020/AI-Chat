@@ -9,6 +9,7 @@ export const CODE = {
     TOO_LARGE: 1003, // 请求体过大（超过 100KB）
     NOT_FOUND: 1004, // 接口不存在（路径没匹配上）
     UNAUTHORIZED: 1005, // 未登录或登录已过期
+    FORBIDDEN: 1006, // 已登录但没权限（控制台白名单）
     UPSTREAM: 2001, // 上游模型服务失败：连不上、返回错误、没配 key
     INTERNAL: 5000, // 服务内部错误（未捕获异常）
 };

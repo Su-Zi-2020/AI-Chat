@@ -7,7 +7,7 @@ import { success, fail, CODE } from '../http/respond.js';
 import { parseCookies, setCookie, clearCookie } from '../middleware/cookies.js';
 import usersDAO from '../db/dao/users.js';
 import sessionsDAO from '../db/dao/sessions.js';
-import { SESSION_COOKIE } from '../middleware/auth.js';
+import { SESSION_COOKIE, isAdmin } from '../middleware/auth.js';
 import { requestJson } from '../http/fetch-json.js';
 
 const STATE_COOKIE = 'oauth_state';
@@ -97,7 +97,7 @@ router.get('/github/callback', async (req, res) => {
 router.get('/me', (req, res) => {
     if (!req.user) return success(res, { user: null });
     const { id, login, avatar } = req.user;
-    success(res, { user: { id, login, avatar } });
+    success(res, { user: { id, login, avatar, isAdmin: isAdmin(req.user) } });
 });
 
 // ④ 登出：删本地 session 即可，GitHub 那边不用管

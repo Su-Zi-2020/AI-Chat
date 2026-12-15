@@ -13,7 +13,7 @@
                     </div>
                 </div>
                 <div class="actions">
-                    <a class="link" href="#console" title="不套设定卡，直接测模型 / 测语音">控制台</a>
+                    <a v-if="user && user.isAdmin" class="link" href="#console" title="不套设定卡，直接测模型 / 测语音">控制台</a>
                     <template v-if="user">
                         <span class="who">{{ user.login }}</span>
                         <button class="link danger" :disabled="streaming" @click="doClear">清空</button>

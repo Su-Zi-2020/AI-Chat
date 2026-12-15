@@ -79,6 +79,22 @@ export const config = {
         ],
     },
 
+    // 控制台白名单：只有这些 GitHub 用户能用「控制台」+ 模型设置。
+    // 留空 = 所有登录用户都能用（本地开发默认）。
+    // 配置方式：环境变量 ADMIN_LOGINS=alice,bob，或 config.js 里 admin: { logins: ['alice'] }
+    admin: (() => {
+        const rawLogins = process.env.ADMIN_LOGINS ?? fileConfig.admin?.logins ?? [];
+        const rawIds = process.env.ADMIN_IDS ?? fileConfig.admin?.ids ?? [];
+        return {
+            logins: (Array.isArray(rawLogins) ? rawLogins : String(rawLogins).split(','))
+                .map((v) => String(v).trim().toLowerCase())
+                .filter(Boolean),
+            ids: (Array.isArray(rawIds) ? rawIds : String(rawIds).split(','))
+                .map((v) => Number(v))
+                .filter(Boolean),
+        };
+    })(),
+
     // GitHub OAuth（登录用）
     github: {
         clientId: process.env.GITHUB_CLIENT_ID ?? fileConfig.github?.clientId ?? '',
