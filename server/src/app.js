@@ -33,6 +33,8 @@ app.post('/api/config', (_req, res) => {
         chatModel: saved.chat_model ?? config.model, // 控制台保存过的 DeepSeek 模型
         ttsModels: config.tts.models, // [{ id, label }]
         ttsModel: saved.tts_model ?? config.tts.model, // 控制台保存过的 TTS 模型
+        ttsVoices: config.tts.voices, // [{ id, label }] 音色
+        ttsVoice: saved.tts_voice ?? config.tts.modelId, // 控制台保存过的音色
     });
 });
 

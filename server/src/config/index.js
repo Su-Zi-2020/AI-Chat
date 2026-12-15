@@ -70,6 +70,13 @@ export const config = {
         format: process.env.FISH_FORMAT ?? 'mp3',
         proxy: process.env.FISH_PROXY ?? fileConfig.fish?.proxy ?? '', // 例：http://127.0.0.1:7890
         latency: process.env.FISH_LATENCY ?? fileConfig.fish?.latency ?? 'balanced', // balanced = 更快
+        // 可选音色（reference_id，控制台里能切）
+        // 默认音色是上面的 modelId；这里列出可切换的
+        voices: [
+            { id: '33d12034d9ae48508c1fa6054d09e1e7', label: '音色 1（33d1…）' },
+            { id: '7a90968f0a0341b5ab0c82480c018312', label: '音色 2（7a90…）' },
+        ],
+
         // 可选 TTS 引擎模型（控制台里能切）
         //   s3-pro-free  免费，但有 fair-use 限额、没有首字延迟保障 —— 实测首字节 15–20 秒
         //   s3-pro       收费 $15/百万 UTF-8 字节，首字节约 2 秒

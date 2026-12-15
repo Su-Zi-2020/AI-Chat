@@ -48,22 +48,23 @@ export async function synthesize(text, opts = {}) {
     const clean = cleanTtsText(text);
     if (!clean) throw new TtsUnavailable('没有可朗读的内容');
 
-    const { apiUrl, apiKey, modelId, format } = config.tts;
+    const { apiUrl, apiKey, format } = config.tts;
     // 传了就用传的（控制台里能切），否则用配置里的默认值
     const model = opts.model || config.tts.model;
+    const voice = opts.voice || config.tts.modelId; // 音色（reference_id）
     if (!apiKey) throw new TtsUnavailable('未配置 TTS key（FISH_API_KEY）');
-    if (!modelId) throw new TtsUnavailable('未配置音色模型（FISH_MODEL_ID）');
+    if (!voice) throw new TtsUnavailable('未配置音色模型（FISH_MODEL_ID）');
     if (!model) throw new TtsUnavailable('未配置 TTS 引擎模型（FISH_TTS_MODEL）');
 
     mkdirSync(CACHE_DIR, { recursive: true });
     // 换引擎模型（s3-pro ↔ s3-pro-free）音质和断句会变，缓存必须跟着分桶
-    const hash = createHash('sha1').update(`${model}|${modelId}|${clean}`).digest('hex');
+    const hash = createHash('sha1').update(`${model}|${voice}|${clean}`).digest('hex');
     const cacheFile = join(CACHE_DIR, `${hash}.${format}`);
     if (existsSync(cacheFile)) return readFileSync(cacheFile);
 
     const body = JSON.stringify({
         text: clean,
-        reference_id: modelId,
+        reference_id: voice,
         format,
         latency: config.tts.latency,
     });

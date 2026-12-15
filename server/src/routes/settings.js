@@ -16,12 +16,18 @@ import { setSetting, getSettings } from '../db/settings.js';
 const router = Router();
 
 router.post('/', requireUser, requireAdmin, (req, res) => {
-    const { chatModel, ttsModel } = req.body ?? {};
+    const { chatModel, ttsModel, ttsVoice } = req.body ?? {};
 
     if (chatModel !== undefined) {
         const resolved = resolveModel(chatModel);
         if (!resolved) return fail(res, 400, CODE.BAD_PARAM, '不支持的 chatModel');
         setSetting('chat_model', resolved);
+    }
+
+    if (ttsVoice !== undefined) {
+        const allowed = new Set(config.tts.voices.map((v) => v.id));
+        if (!allowed.has(ttsVoice)) return fail(res, 400, CODE.BAD_PARAM, '不支持的音色');
+        setSetting('tts_voice', ttsVoice);
     }
 
     if (ttsModel !== undefined) {
@@ -34,6 +40,7 @@ router.post('/', requireUser, requireAdmin, (req, res) => {
     success(res, {
         chatModel: saved.chat_model ?? config.model,
         ttsModel: saved.tts_model ?? config.tts.model,
+        ttsVoice: saved.tts_voice ?? config.tts.modelId,
     });
 });
 

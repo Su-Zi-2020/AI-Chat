@@ -44,6 +44,12 @@
                     <option v-for="m in ttsModels" :key="m.id" :value="m.id">{{ m.label }}</option>
                 </select>
             </label>
+            <label class="field">
+                <span class="label">音色 <em>TTS voice</em></span>
+                <select v-model="ttsVoice" class="model" @change="onSettingsChange">
+                    <option v-for="v in ttsVoices" :key="v.id" :value="v.id">{{ v.label }}</option>
+                </select>
+            </label>
             <span class="tip" v-if="savedTip">{{ savedTip }}</span>
             <p v-if="settingsError" class="error">{{ settingsError }}</p>
         </section>
@@ -126,6 +132,8 @@ const model = ref('');
 const models = ref([]);
 const ttsModel = ref('');
 const ttsModels = ref([]);
+const ttsVoice = ref('');
+const ttsVoices = ref([]);
 const savedTip = ref('');
 const settingsError = ref('');
 const denied = ref(false);
@@ -225,7 +233,7 @@ async function togglePlay(r) {
             if (!chunks.length) throw new Error('没有可朗读的内容');
             const t0 = performance.now();
             // 并发 3：总等待 ≈ 最慢的一批，不是所有段累加
-            r.blobs = (await mapLimit(chunks, 3, (c) => ttsBlob(c, ttsModel.value))).filter(Boolean);
+            r.blobs = (await mapLimit(chunks, 3, (c) => ttsBlob(c, ttsModel.value, ttsVoice.value))).filter(Boolean);
             r.ttsMs = Math.round(performance.now() - t0);
         }
         if (playingId !== r.id) return;
@@ -350,6 +358,8 @@ onMounted(async () => {
     model.value = cfg.chatModel ?? cfg.model ?? '';
     ttsModels.value = cfg.ttsModels ?? [];
     ttsModel.value = cfg.ttsModel ?? '';
+    ttsVoices.value = cfg.ttsVoices ?? [];
+    ttsVoice.value = cfg.ttsVoice ?? '';
 });
 
 // 切换模型 → 存到后端（全站生效）
@@ -357,7 +367,7 @@ async function onSettingsChange() {
     savedTip.value = '';
     settingsError.value = '';
     try {
-        await saveSettings({ chatModel: model.value, ttsModel: ttsModel.value });
+        await saveSettings({ chatModel: model.value, ttsModel: ttsModel.value, ttsVoice: ttsVoice.value });
         savedTip.value = '已保存';
         setTimeout(() => { if (savedTip.value === '已保存') savedTip.value = ''; }, 1500);
     } catch (e) {

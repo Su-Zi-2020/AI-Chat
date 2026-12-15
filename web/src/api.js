@@ -74,11 +74,11 @@ export async function fetchPersona() {
 }
 
 /** 取一段文字的语音（返回 Blob）；失败抛 ApiError */
-export async function ttsBlob(text, model) {
+export async function ttsBlob(text, model, voice) {
     const res = await fetch('/api/tts', {
         method: 'POST',
         headers: JSON_HEADERS,
-        body: JSON.stringify({ text, model }),
+        body: JSON.stringify({ text, model, voice }),
     });
 
     if (!res.ok) {

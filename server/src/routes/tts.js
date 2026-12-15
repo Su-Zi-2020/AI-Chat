@@ -27,8 +27,15 @@ router.post('/', requireUser, async (req, res) => {
         return fail(res, 400, CODE.BAD_PARAM, '不支持的语音模型');
     }
 
+    // 音色（reference_id）同优先级
+    const voiceAllowed = new Set(config.tts.voices.map((v) => v.id));
+    const voice = req.body?.voice || getSetting('tts_voice') || undefined;
+    if (voice && !voiceAllowed.has(voice)) {
+        return fail(res, 400, CODE.BAD_PARAM, '不支持的音色');
+    }
+
     try {
-        const buf = await synthesize(text, { model });
+        const buf = await synthesize(text, { model, voice });
         res.writeHead(200, {
             'content-type': CONTENT_TYPES[config.tts.format] ?? 'audio/mpeg',
             'content-length': buf.length,
