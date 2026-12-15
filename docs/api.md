@@ -209,7 +209,10 @@ POST /api/persona/save
 { "name": "小忆", "prompt": "……", "examples": [["用户说","她说"]], "tailPrompt": "……" }
 ```
 
-限制：`name` ≤20 字、`prompt` ≤1000 字、`tailPrompt` ≤120 字、`examples` ≤5 组且每组 ≤100 字。
+限制：`name` ≤20 字、`prompt` ≤2000 字、`tailPrompt` ≤400 字、`examples` ≤40 组且每组 ≤80 字。
+
+> 存储：角色卡来自 `server/persona.md`（markdown 单文件，不进数据库）；
+> `/api/persona/save` 会把它写回该文件。
 
 > 这些上限是**运行时约束**（`routes/persona.js` 的 `LIMITS`）。要放更长的人设或更多示例，得同时改这里和 `LIMITS`。
 

@@ -2,7 +2,7 @@
 //
 // 为什么要有这个：调人设时最怕「感觉不像」—— 没有定位就没有方向。
 //
-// 一条铁律：**这里的输入不能和 seed-persona.js 的示例撞表面形式**。
+// 一条铁律：**这里的输入不能和 persona.md 的示例撞表面形式**。
 // 撞了就是在考记忆，不是考泛化 —— 模型会把示例原句背出来，分数虚高。
 // 把「像不像」拆成 4 个客观检查 + 1 个主观判断，改一版跑一次，就知道是变好还是变坏。
 //
@@ -15,7 +15,7 @@
 import { buildContext } from '../src/services/context.js';
 import { streamModel } from '../src/services/llm.js';
 
-// 判定用的硬规则，和 seed-persona.js 里的 tail 保持一致
+// 判定用的硬规则，和 persona.md 的「末尾复述」保持一致
 const BANNED_WORDS = ['狡辩', '激将法', '再说了', '这账算得', '喜欢归喜欢', '应得', '顺手'];
 const PARTICLES = /[嗯啊呗吧呀嘛呢啧切哦哈诶]/g; // 语气词（粗统计，够用）
 
