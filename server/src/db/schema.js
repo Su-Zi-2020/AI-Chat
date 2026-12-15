@@ -92,5 +92,5 @@ db.exec(`
     }
 }
 
-// 角色卡不再进数据库：人设是 server/persona.md（见 services/persona.js）。
+// 角色卡不再进数据库：人设是 server/person/（persona.yaml + prompt.md + avatar.*，见 services/persona.js）。
 console.log('messages / users / sessions / conversation_state 表已就绪');

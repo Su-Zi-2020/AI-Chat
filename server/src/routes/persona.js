@@ -3,7 +3,7 @@
 
 import { Router } from 'express';
 import { success, fail, CODE } from '../http/respond.js';
-import { getPersona, savePersona } from '../services/persona.js';
+import { getPersona, savePersona, personAvatarFile } from '../services/persona.js';
 import { requireUser } from '../middleware/auth.js';
 
 const LIMITS = {
@@ -16,6 +16,13 @@ const LIMITS = {
 };
 
 const router = Router();
+
+// 头像：server/person/avatar.{png,jpg,jpeg,webp}
+router.get('/avatar', (_req, res) => {
+    const file = personAvatarFile();
+    if (!file) return res.status(404).end();
+    res.sendFile(file);
+});
 
 router.post('/', (_req, res) => {
     success(res, { persona: getPersona() });

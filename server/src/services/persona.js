@@ -1,20 +1,10 @@
-// 角色卡：单文件 markdown（server/persona.md），文件就是唯一来源。
+// 角色卡：server/person/ 目录（结构照 LAPLACE Eidolon）。
 //
-// 为什么不放数据库：人设经常改，一改就要 seed / 重启；放成 md 可以直接编辑，
-// 保存后下次读取自动生效（按 mtime 判断有没有变），也能进 git、能 diff。
+//   persona.yaml   identity.name（shortName / fans / timezone 先留着，暂未用到）
+//   prompt.md      人设正文 + `## 示例` + `## 末尾复述`
+//   avatar.png     头像（自动找 avatar.{png,jpg,jpeg,webp}，通过 /api/persona/avatar 提供）
 //
-// 文件格式（见 server/persona.md）：
-//   ---
-//   name: 明前奶绿
-//   avatar: /avatar.jpg
-//   ---
-//   <人设正文，里面可以有自己的 # 标题>
-//   ## 示例
-//   用户：...
-//   你：...
-//   ## 末尾复述
-//   <硬规则>
-//
+// 文件就是唯一来源，改完保存即生效（按 mtime/大小 判断是否变化），不用重启、不用 seed。
 // 只有两个分段标题是保留的：`## 示例` 和 `## 末尾复述`。
 
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -23,15 +13,66 @@ import { fileURLToPath } from 'node:url';
 
 import { estimateTokens } from './tokens.js';
 
-const DEFAULT_FILE = join(dirname(fileURLToPath(import.meta.url)), '../../persona.md');
+const DEFAULT_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../person');
+const AVATAR_EXTS = ['png', 'jpg', 'jpeg', 'webp'];
 
-function personaFile() {
-    const raw = process.env.PERSONA_FILE;
-    if (!raw) return DEFAULT_FILE;
+function personDir() {
+    const raw = process.env.PERSONA_DIR;
+    if (!raw) return DEFAULT_DIR;
     return isAbsolute(raw) ? raw : resolve(raw);
 }
 
 let cache = null; // { stamp, persona }
+
+/* ────────── persona.yaml（只解析一层嵌套，够用）────────── */
+
+function unquote(v) {
+    const s = v.trim();
+    if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) return s.slice(1, -1);
+    return s;
+}
+
+function parseYaml(raw) {
+    const out = {};
+    let section = null;
+    for (const line of raw.split('\n')) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        const indent = line.match(/^\s*/)[0].length;
+        const m = /^([\w-]+):\s*(.*)$/.exec(trimmed);
+        if (!m) continue;
+        if (indent === 0) {
+            if (!m[2]) {
+                section = out[m[1]] = {};
+            } else {
+                out[m[1]] = unquote(m[2]);
+                section = null;
+            }
+        } else if (section) {
+            section[m[1]] = unquote(m[2]);
+        }
+    }
+    return out;
+}
+
+function serializeYaml(identity) {
+    const lines = ['# 明前奶绿 的人设设置（字段命名照 LAPLACE Eidolon）', 'identity:'];
+    for (const key of ['name', 'shortName', 'fans', 'timezone']) {
+        if (identity[key] !== undefined && identity[key] !== '') lines.push(`  ${key}: ${identity[key]}`);
+    }
+    if (identity.avatar) lines.push(`  avatar: ${identity.avatar}`);
+    return lines.join('\n') + '\n';
+}
+
+function findAvatar(dir) {
+    for (const ext of AVATAR_EXTS) {
+        const file = join(dir, `avatar.${ext}`);
+        if (existsSync(file)) return file;
+    }
+    return null;
+}
+
+/* ────────── prompt.md ────────── */
 
 function findHeading(text, title) {
     const re = new RegExp(`^##\\s*${title}\\s*$`, 'm');
@@ -54,7 +95,7 @@ function parseExamples(block) {
             flush();
             continue;
         }
-        if (!line.startsWith('用户') && !line.startsWith('你') && !cur) continue; // 分段前的杂行
+        if (!line.startsWith('用户') && !line.startsWith('你') && !cur) continue;
 
         const u = /^用户\s*[:：]\s*(.*)$/.exec(line);
         if (u) {
@@ -68,7 +109,6 @@ function parseExamples(block) {
             cur.assistant += (cur.assistant ? '\n' : '') + a[1];
             continue;
         }
-        // 续行（示例里允许折行）
         if (cur) {
             if (cur.assistant) cur.assistant += '\n' + line;
             else cur.user += line;
@@ -78,26 +118,8 @@ function parseExamples(block) {
     return pairs;
 }
 
-function parsePersona(raw) {
-    let text = raw.replace(/\r\n/g, '\n').replace(/^\uFEFF/, '');
-    const meta = { name: '明前奶绿', avatar: '' };
-
-    if (text.startsWith('---\n')) {
-        const end = text.indexOf('\n---\n', 4);
-        if (end !== -1) {
-            const fm = text.slice(4, end);
-            text = text.slice(end + 5);
-            for (const line of fm.split('\n')) {
-                const m = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line.trim());
-                if (!m) continue;
-                if (m[1] === 'name') meta.name = m[2].trim() || meta.name;
-                if (m[1] === 'avatar') meta.avatar = m[2].trim();
-            }
-        }
-    }
-
-    text = text.replace(/^\n+/, '');
-
+function parsePromptMarkdown(raw) {
+    const text = raw.replace(/\r\n/g, '\n').replace(/^\uFEFF/, '').replace(/^\n+/, '');
     const exIdx = findHeading(text, '示例');
     const tailIdx = findHeading(text, '末尾复述');
     const cuts = [exIdx, tailIdx].filter((i) => i >= 0).sort((a, b) => a - b);
@@ -118,11 +140,11 @@ function parsePersona(raw) {
             .trim();
     }
 
-    return { name: meta.name, avatar: meta.avatar, prompt, examples, tailPrompt };
+    return { prompt, examples, tailPrompt };
 }
 
-function serializePersona({ name, avatar, prompt, examples, tailPrompt }) {
-    const lines = ['---', `name: ${name}`, `avatar: ${avatar ?? ''}`, '---', '', String(prompt).trim(), ''];
+function serializePromptMarkdown({ prompt, examples, tailPrompt }) {
+    const lines = [String(prompt).trim(), ''];
     if (examples?.length) {
         lines.push('## 示例', '');
         for (const [user, assistant] of examples) {
@@ -135,16 +157,46 @@ function serializePersona({ name, avatar, prompt, examples, tailPrompt }) {
     return lines.join('\n');
 }
 
-/** 读人设文件。文件没变就返回缓存；变了（mtime/大小不同）就重新解析。 */
-export function getPersona() {
-    const file = personaFile();
-    if (!existsSync(file)) throw new Error(`人设文件不存在：${file}`);
+/* ────────── 对外 ────────── */
 
-    const stat = statSync(file);
-    const stamp = `${stat.mtimeMs}:${stat.size}`;
+/** 头像文件路径（没有就 null）。路由用它提供 /api/persona/avatar。 */
+export function personAvatarFile() {
+    return findAvatar(personDir());
+}
+
+/**
+ * 读角色卡。文件没变返回缓存；变了（mtime/大小不同）就重新解析。
+ * 改 persona.yaml 或 prompt.md 保存后，下一次请求自动生效。
+ */
+export function getPersona() {
+    const dir = personDir();
+    const yamlFile = join(dir, 'persona.yaml');
+    const promptFile = join(dir, 'prompt.md');
+    if (!existsSync(promptFile)) throw new Error(`人设文件不存在：${promptFile}`);
+
+    const parts = [yamlFile, promptFile].map((f) => {
+        if (!existsSync(f)) return 'missing';
+        const s = statSync(f);
+        return `${f}:${s.mtimeMs}:${s.size}`;
+    });
+    const avatar = findAvatar(dir);
+    const avatarStamp = avatar ? `${avatar}:${statSync(avatar).mtimeMs}` : 'no-avatar';
+    const stamp = [...parts, avatarStamp].join('|');
+
     if (cache && cache.stamp === stamp) return cache.persona;
 
-    const persona = parsePersona(readFileSync(file, 'utf8'));
+    const meta = existsSync(yamlFile) ? parseYaml(readFileSync(yamlFile, 'utf8')) : {};
+    const identity = meta.identity ?? {};
+    const { prompt, examples, tailPrompt } = parsePromptMarkdown(readFileSync(promptFile, 'utf8'));
+
+    const persona = {
+        name: identity.name || '明前奶绿',
+        avatar: avatar ? '/api/persona/avatar' : identity.avatar || '',
+        prompt,
+        examples,
+        tailPrompt,
+    };
+
     cache = { stamp, persona };
 
     console.log(
@@ -154,9 +206,23 @@ export function getPersona() {
     return persona;
 }
 
-/** 写回人设文件（/api/persona/save 用）。写完清缓存，下次读取重新解析。 */
+/** 写回角色卡文件（/api/persona/save 用）。头像文件不在这里管。 */
 export function savePersona({ name, avatar, prompt, examples, tailPrompt }) {
-    writeFileSync(personaFile(), serializePersona({ name, avatar, prompt, examples, tailPrompt }), 'utf8');
+    const dir = personDir();
+    const yamlFile = join(dir, 'persona.yaml');
+    let identity = {};
+    try {
+        identity = parseYaml(readFileSync(yamlFile, 'utf8')).identity ?? {};
+    } catch {
+        // 没有 yaml 就从空开始
+    }
+    if (name) identity.name = name;
+    // 文件头像会优先于 identity.avatar；这里不把派生出来的 URL 写进 yaml
+    if (avatar !== undefined && avatar !== '/api/persona/avatar') identity.avatar = avatar;
+
+    writeFileSync(yamlFile, serializeYaml(identity), 'utf8');
+    writeFileSync(join(dir, 'prompt.md'), serializePromptMarkdown({ prompt, examples, tailPrompt }), 'utf8');
+
     cache = null;
     return getPersona();
 }

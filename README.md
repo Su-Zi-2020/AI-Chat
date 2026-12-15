@@ -13,7 +13,7 @@
 | 多用户 + GitHub 登录 | ✅ | `routes/auth.js` |
 | 历史持久化（SQLite） | ✅ | `db/dao/messages.js` |
 | 超长对话压缩 | ✅ | `services/context.js` |
-| 角色卡 | ✅ | `server/persona.md`（markdown 单文件） |
+| 角色卡 | ✅ | `server/person/`（persona.yaml + prompt.md + avatar.png，结构照 LAPLACE Eidolon） |
 | 语音（Fish Audio） | ✅ | `services/tts.js`，每条回复点喇叭才播 |
 | 控制台（裸模型 / 直读语音） | ✅ | `routes/console.js` + `web/src/views/ConsoleView.vue`，页面右上角「控制台」或 `#console` |
 | 长期记忆 | ❌ | `../companion/` 有 Python 原型，待移植 |
@@ -154,7 +154,7 @@ summary          更早的全部，压成一两百字
 | 单条消息字符上限 | `MAX_MESSAGE_CHARS` | 2000 |
 
 **数据模型**：四张表。`users`（`github_id` 做唯一键，改名字不丢账号）、`sessions`（不存 GitHub
-token）、`messages`、`conversation_state`（摘要 + 游标）。角色卡不是表，是 `server/persona.md`。
+token）、`messages`、`conversation_state`（摘要 + 游标）。角色卡不是表，是 `server/person/` 目录。
 
 ## 角色卡
 
@@ -163,12 +163,12 @@ token）、`messages`、`conversation_state`（摘要 + 游标）。角色卡不
 | 位置 | 是什么 | 进上下文？ |
 |---|---|---|
 | `docs/SOUL.md` + `docs/SKILL.md` | 编写用的完整设定（约 1.8 万字） | ❌ |
-| `server/persona.md`：人设正文 + `## 示例` + `## 末尾复述` | 运行时实际使用的版本 | ✅ |
+| `server/person/`：`persona.yaml`(name/头像等) + `prompt.md`(正文 + `## 示例` + `## 末尾复述`) | 运行时实际使用的版本 | ✅ |
 
 不直接塞源文件的原因：实测每轮约 11k token、占 45% 上下文预算，且规则太多时模型只会抓住
 最突出的两三个特征，绝大多数不生效。
 
-改人设流程：**直接改 `server/persona.md` 并保存**——下次读取按文件 mtime 自动重载，不用重启、不用 seed。
+改人设流程：**直接改 `server/person/prompt.md`（或 `persona.yaml`）保存**——下次读取按 mtime 自动重载，不用重启、不用 seed。
 启动（或重载）日志会打印当前用量：
 
 ```
@@ -176,7 +176,7 @@ token）、`messages`、`conversation_state`（摘要 + 游标）。角色卡不
 ```
 
 **示例是风格的真正载体**，不是人设描述。模型学的是分布，不是形容词 ——
-给它三条 50 字的样本，写一百遍「短句为主」也压不住。所以 `persona.md` 里
+给它三条 50 字的样本，写一百遍「短句为主」也压不住。所以 `person/prompt.md` 里
 20 条示例全部压在 **8~25 字**（平均 10 字），覆盖日常 / 被夸 / 越界 / 重复追问 / 冷场。
 
 **`tail_prompt` 装的是硬规则**，放在历史之后（权重最高的位置），全是「禁止」：
