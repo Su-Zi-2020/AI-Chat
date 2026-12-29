@@ -8,6 +8,8 @@ import { complete } from './llm.js';
 import { personaMessages, buildPersonaPrefix } from './persona.js';
 import usersDAO from '../db/dao/users.js';
 import { renderState } from './persona-state.js';
+import { retrieveCorpus } from './rag.js';
+import { retrieveMemories } from './memory.js';
 
 const C = config.context;
 
@@ -94,10 +96,12 @@ function getState(userId) {
 // 每轮前缀（照 Eidolon）：时钟 + 「今天来花店的奶糖花叫「xxx」」
 function sessionBlock(ctx) {
     let viewerName = '';
-    try {
-        viewerName = usersDAO.findById(ctx.userId)?.login ?? '';
-    } catch {
-        viewerName = '';
+    if (ctx.userId != null) {
+        try {
+            viewerName = usersDAO.findById(ctx.userId)?.login ?? '';
+        } catch {
+            viewerName = '';
+        }
     }
     const content = buildPersonaPrefix({ viewerName });
     return content ? { name: 'session', messages: [{ role: 'system', content }] } : null;
@@ -137,8 +141,28 @@ function tailBlock(ctx) {
     return { name: 'tail', messages: [ctx.persona.tail] };
 }
 
-const BEFORE_HISTORY = [sessionBlock, personaBlock, longTermBlock, segmentBlocks, stateBlock];
-const AFTER_HISTORY = [tailBlock]; // 必须压到最后，防长上下文稀释
+function worldbookBlock(ctx) {
+    if (!ctx.corpus?.length) return null;
+    const lines = ctx.corpus.map((c, idx) => `${idx + 1}. ${c.answerText}`).join('\n');
+    return {
+        name: 'worldbook',
+        messages: [{ role: 'system', content: `【参考语料与口癖示例（仅作语气参考，勿生硬照搬）】\n${lines}` }],
+    };
+}
+
+function memoryBlock(ctx) {
+    if (!ctx.memories?.length) return null;
+    const lines = ctx.memories.map((m) => `- (${m.category}) ${m.content}`).join('\n');
+    return {
+        name: 'memory',
+        messages: [{ role: 'system', content: `【关于当前用户的长期记忆】\n${lines}` }],
+    };
+}
+
+// 稳定前缀（人设 + 摘要）+ 仅末尾追加的 history 放最前，最大化命中 KV Cache 前缀缓存；
+// 每轮动态变化的内容（时钟、状态、RAG 语料、用户记忆）与末尾硬规则统一放 history 之后。
+const BEFORE_HISTORY = [personaBlock, longTermBlock, segmentBlocks];
+const AFTER_HISTORY = [sessionBlock, stateBlock, worldbookBlock, memoryBlock, tailBlock];
 
 // 一个工厂可以返回单个 block、null，或 block 数组（按天摘要就是一串）
 function renderBlocks(factories, ctx) {
@@ -151,11 +175,13 @@ function renderBlocks(factories, ctx) {
 }
 
 /**
- * 装配发给模型的历史（不含本轮输入）。
+ * 装配发给模型的历史（不含本轮输入），同时返回检索命中元信息。
  * 顺序由 BEFORE_HISTORY / AFTER_HISTORY 决定，不是写死在函数体里。
  */
-export function buildContext(userId) {
-    const ctx = { userId, persona: personaMessages(), state: getState(userId) };
+export async function buildContextWithMeta(userId, query = '') {
+    const corpus = query ? await retrieveCorpus(query, 3) : [];
+    const memories = retrieveMemories(userId, query, 6);
+    const ctx = { userId, persona: personaMessages(), state: getState(userId), corpus, memories };
 
     const before = renderBlocks(BEFORE_HISTORY, ctx);
     const after = renderBlocks(AFTER_HISTORY, ctx);
@@ -167,7 +193,70 @@ export function buildContext(userId) {
 
     const history = historyBlock(ctx, C.maxInputTokens - fixedTokens);
 
-    return [...before, history, ...after].flatMap((b) => b.messages);
+    return {
+        messages: [...before, history, ...after].flatMap((b) => b.messages),
+        meta: {
+            corpusCount: corpus.length,
+            memoryCount: memories.length,
+        },
+    };
+}
+
+export async function buildContext(userId, query = '') {
+    return (await buildContextWithMeta(userId, query)).messages;
+}
+
+/**
+ * 游客历史块：接收前端传入的已校验历史，绝不读写数据库。
+ * 先截断单条超长消息，剔除开头孤立 assistant，再按预算使用 dropOldestExchange 成对裁剪。
+ */
+function guestHistoryBlock(history, budget) {
+    let recent = (Array.isArray(history) ? history : []).map(({ role, content }) => ({
+        role,
+        content: clipMessage(content),
+    }));
+
+    while (recent.length > 0 && recent[0].role !== 'user') {
+        recent = recent.slice(1);
+    }
+
+    while (recent.length > 2 && estimateMessages(recent) > budget) {
+        recent = dropOldestExchange(recent);
+    }
+
+    return { name: 'history', messages: recent };
+}
+
+/**
+ * 游客上下文装配（绝不写库、不查 users/messages/conversation_state/memories）。
+ * 严格复用 BEFORE_HISTORY 与 AFTER_HISTORY 流水线常量，保证 KV Cache 静态前缀一致。
+ */
+export async function buildGuestContextWithMeta(history = [], query = '') {
+    const corpus = query ? await retrieveCorpus(query, 3) : [];
+    const ctx = {
+        userId: null,
+        persona: personaMessages(),
+        state: { summary: '', segments: [], untilId: 0 },
+        corpus,
+        memories: [],
+    };
+
+    const before = renderBlocks(BEFORE_HISTORY, ctx);
+    const after = renderBlocks(AFTER_HISTORY, ctx);
+
+    const fixedTokens =
+        estimateMessages(before.flatMap((b) => b.messages)) +
+        estimateMessages(after.flatMap((b) => b.messages));
+
+    const histBlock = guestHistoryBlock(history, C.maxInputTokens - fixedTokens);
+
+    return {
+        messages: [...before, histBlock, ...after].flatMap((b) => b.messages),
+        meta: {
+            corpusCount: corpus.length,
+            memoryCount: 0,
+        },
+    };
 }
 
 /**

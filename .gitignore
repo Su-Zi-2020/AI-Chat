@@ -17,3 +17,8 @@ server/config/config.js
 .DS_Store
 .vscode/
 .idea/
+
+# Live2D 闭源 Core 与版权模型资产（仅保留示例配置与说明文档）
+web/public/live2d/*
+!web/public/live2d/README.md
+!web/public/live2d/config.example.json

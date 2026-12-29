@@ -12,6 +12,7 @@ import personaRouter from './routes/persona.js';
 import ttsRouter from './routes/tts.js';
 import consoleRouter from './routes/console.js';
 import settingsRouter from './routes/settings.js';
+import memoriesRouter from './routes/memories.js';
 import { attachUser } from './middleware/auth.js';
 import { success, fail, CODE } from './http/respond.js';
 import { config } from './config/index.js';
@@ -35,6 +36,11 @@ app.post('/api/config', (_req, res) => {
         ttsModel: saved.tts_model ?? config.tts.model, // 控制台保存过的 TTS 模型
         ttsVoices: config.tts.voices, // [{ id, label }] 音色
         ttsVoice: saved.tts_voice ?? config.tts.modelId, // 控制台保存过的音色
+        guest: {
+            enabled: true,
+            ttsEnabled: config.guest.ttsEnabled,
+            maxHistoryMessages: config.guest.maxHistoryMessages,
+        },
     });
 });
 
@@ -45,6 +51,7 @@ app.use('/api/persona', personaRouter); // 角色卡（单例）
 app.use('/api/tts', ttsRouter); // 语音合成（Fish Audio）
 app.use('/api/console', consoleRouter); // 控制台：裸模型 / 不套角色卡，不写库
 app.use('/api/settings', settingsRouter); // 控制台保存的模型设置
+app.use('/api/memories', memoriesRouter); // 长期记忆查看与遗忘
 
 // 生产环境：托管前端构建产物（web/dist）。非 /api 的 GET 一律返回 index.html（SPA）。
 // 没有 dist 时跳过（本地开发走 vite dev，不需要这一段）。

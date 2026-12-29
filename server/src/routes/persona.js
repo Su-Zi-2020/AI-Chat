@@ -4,7 +4,7 @@
 import { Router } from 'express';
 import { success, fail, CODE } from '../http/respond.js';
 import { getPersona, savePersona, personAvatarFile } from '../services/persona.js';
-import { requireUser } from '../middleware/auth.js';
+import { isAdmin, requireAdmin } from '../middleware/auth.js';
 
 const LIMITS = {
     name: 20,
@@ -24,11 +24,21 @@ router.get('/avatar', (_req, res) => {
     res.sendFile(file);
 });
 
-router.post('/', (_req, res) => {
-    success(res, { persona: getPersona() });
+router.post('/', (req, res) => {
+    const p = getPersona();
+    // 角色卡 prompt 是核心资产：非管理员仅返回公开展示字段，不泄露完整设定
+    if (isAdmin(req.user)) {
+        return success(res, { persona: p });
+    }
+    success(res, {
+        persona: {
+            name: p.name,
+            avatar: p.avatar,
+        },
+    });
 });
 
-router.post('/save', requireUser, (req, res) => {
+router.post('/save', requireAdmin, (req, res) => {
     const { name, avatar, prompt, examples, tailPrompt } = req.body ?? {};
 
     if (typeof name !== 'string' || !name.trim() || [...name.trim()].length > LIMITS.name) {

@@ -95,6 +95,102 @@
             <p v-if="error" class="error">{{ error }}</p>
         </section>
 
+        <section class="panel live2d-panel">
+            <div class="live2d-head">
+                <div class="live2d-title-group">
+                    <span class="live2d-title">Live2D 表情 &amp; 口型调试</span>
+                    <span class="tip">展开后才加载 WebGL 舞台，收起自动释放</span>
+                </div>
+                <button class="btn" type="button" @click="toggleLive2dDebug">
+                    {{ live2dOpen ? '收起' : '展开' }}
+                </button>
+            </div>
+
+            <div v-if="live2dOpen" class="live2d-body">
+                <div class="live2d-preview">
+                    <Live2DStage
+                        :emotion="debugEmotion"
+                        :expression-override="debugExpressionOverride"
+                        :mouth-open="debugMouthOpen"
+                        :speaking="debugAutoTalk || debugMouthOpen > 0.05"
+                        @expressions-loaded="onExpressionsLoaded"
+                    />
+                </div>
+
+                <div class="live2d-controls">
+                    <div class="debug-group">
+                        <span class="label">情绪映射测试 <em>通过 emotion 走 config 映射</em></span>
+                        <div class="chip-list">
+                            <button
+                                v-for="item in DEBUG_EMOTIONS"
+                                :key="item.key"
+                                type="button"
+                                class="chip-btn"
+                                :class="{ active: !debugExpressionOverride && debugEmotion === item.key }"
+                                @click="selectDebugEmotion(item.key)"
+                            >
+                                {{ item.label }}
+                                <span class="chip-sub">{{ item.key }}</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="debug-group">
+                        <span class="label">模型原生表情直测 <em>直接触发 expressionOverride</em></span>
+                        <div class="chip-list">
+                            <button
+                                v-for="expr in debugExpressions"
+                                :key="expr"
+                                type="button"
+                                class="chip-btn"
+                                :class="{ active: debugExpressionOverride === expr }"
+                                @click="selectDebugExpression(expr)"
+                            >
+                                {{ expr }}
+                            </button>
+                            <button
+                                type="button"
+                                class="chip-btn reset-btn"
+                                :class="{ active: debugExpressionOverride === '__reset__' }"
+                                @click="selectDebugExpression('__reset__')"
+                            >
+                                重置默认
+                            </button>
+                        </div>
+                        <span v-if="!debugExpressions.length" class="tip">
+                            等待模型加载，或当前模型未定义原生表情
+                        </span>
+                    </div>
+
+                    <div class="debug-group">
+                        <span class="label">口型测试滑块 <em>ParamMouthOpenY (0 ~ 1)</em></span>
+                        <div class="mouth-row">
+                            <input
+                                type="range"
+                                class="mouth-slider"
+                                min="0"
+                                max="1"
+                                step="0.05"
+                                :value="debugMouthOpen"
+                                @input="onMouthSliderInput"
+                            />
+                            <span class="mouth-val">{{ debugMouthOpen.toFixed(2) }}</span>
+                        </div>
+                        <div class="controls">
+                            <button
+                                type="button"
+                                class="btn"
+                                :class="{ primary: debugAutoTalk }"
+                                @click="toggleAutoTalk"
+                            >
+                                {{ debugAutoTalk ? '停止模拟说话' : '自动模拟说话' }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <section v-if="results.length" class="results">
             <div class="results-head">
                 <span>本次测试（仅内存，刷新即清空）</span>
@@ -131,10 +227,96 @@
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from 'vue';
+import { defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ApiError, consoleChat, fetchConfig, fetchMe, saveSettings, ttsBlob } from '../api';
 import { stripDeliveryCues } from '../delivery-cues';
 import VoiceIcon from '../components/VoiceIcon.vue';
+
+const Live2DStage = defineAsyncComponent(() => import('../components/Live2DStage.vue'));
+
+const DEBUG_EMOTIONS = [
+    { key: 'neutral', label: '平静' },
+    { key: 'happy', label: '开心' },
+    { key: 'shy', label: '轻柔' },
+    { key: 'sad', label: '失落' },
+    { key: 'angry', label: '傲娇' },
+    { key: 'surprised', label: '惊讶' },
+    { key: 'sleepy', label: '慵懒' },
+];
+
+const live2dOpen = ref(false);
+const debugEmotion = ref('neutral');
+const debugExpressionOverride = ref('');
+const debugExpressions = ref([]);
+const debugMouthOpen = ref(0);
+const debugAutoTalk = ref(false);
+let autoTalkRaf = null;
+
+function stopAutoTalk(resetMouth = true) {
+    if (autoTalkRaf !== null) {
+        cancelAnimationFrame(autoTalkRaf);
+        autoTalkRaf = null;
+    }
+    debugAutoTalk.value = false;
+    if (resetMouth) {
+        debugMouthOpen.value = 0;
+    }
+}
+
+function toggleLive2dDebug() {
+    if (live2dOpen.value) {
+        stopAutoTalk(true);
+        debugExpressions.value = [];
+        live2dOpen.value = false;
+    } else {
+        live2dOpen.value = true;
+    }
+}
+
+function onExpressionsLoaded(names) {
+    debugExpressions.value = Array.isArray(names) ? names : [];
+}
+
+function selectDebugEmotion(emotionKey) {
+    debugEmotion.value = emotionKey;
+    debugExpressionOverride.value = '';
+}
+
+function selectDebugExpression(exprName) {
+    debugExpressionOverride.value = exprName;
+}
+
+function onMouthSliderInput(e) {
+    if (debugAutoTalk.value) {
+        stopAutoTalk(false);
+    }
+    debugMouthOpen.value = Math.max(0, Math.min(1, Number(e.target.value) || 0));
+}
+
+function toggleAutoTalk() {
+    if (debugAutoTalk.value) {
+        stopAutoTalk(true);
+        return;
+    }
+    debugAutoTalk.value = true;
+    const startTime = performance.now();
+    const tick = (now) => {
+        if (!debugAutoTalk.value || !live2dOpen.value) {
+            stopAutoTalk(true);
+            return;
+        }
+        const elapsed = (now - startTime) / 1000;
+        const envelope = Math.max(0, Math.sin(elapsed * 2.1) * 0.55 + 0.55);
+        const syllable =
+            0.45 +
+            0.35 * Math.sin(elapsed * 13.5) +
+            0.2 * Math.sin(elapsed * 23.0 + 0.8);
+        const value = Math.max(0, Math.min(1, envelope * syllable));
+        debugMouthOpen.value = Number(value.toFixed(2));
+        autoTalkRaf = requestAnimationFrame(tick);
+    };
+    autoTalkRaf = requestAnimationFrame(tick);
+}
 
 const text = ref('');
 const system = ref('');
@@ -380,6 +562,10 @@ onMounted(async () => {
     ttsVoice.value = cfg.ttsVoice ?? '';
 });
 
+onUnmounted(() => {
+    stopAutoTalk(true);
+});
+
 // 切换模型 → 存到后端（全站生效）
 async function onSettingsChange() {
     savedTip.value = '';
@@ -562,4 +748,127 @@ textarea:focus, input:focus { outline: none; border-color: #9fd7b9; }
     border-bottom: 1px solid transparent;
 }
 .link:hover { color: #2f5d4a; border-bottom-color: #cfe7d8; }
+
+.live2d-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.live2d-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.live2d-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #2f5d4a;
+}
+
+.live2d-body {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    padding-top: 4px;
+}
+
+.live2d-preview {
+    width: 320px;
+    height: 420px;
+    flex-shrink: 0;
+}
+
+.live2d-controls {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.debug-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.chip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid #d9ebe1;
+    background: #fbfefc;
+    color: #2f5d4a;
+    border-radius: 9px;
+    padding: 5px 10px;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+
+.chip-btn:hover {
+    border-color: #9fd7b9;
+    background: #f4fbf6;
+}
+
+.chip-btn.active {
+    background: #4fae7d;
+    border-color: #4fae7d;
+    color: #fff;
+}
+
+.chip-sub {
+    font-size: 10.5px;
+    opacity: 0.72;
+}
+
+.chip-btn.reset-btn {
+    border-style: dashed;
+}
+
+.mouth-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.mouth-slider {
+    flex: 1;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    accent-color: #4fae7d;
+    resize: none;
+    cursor: pointer;
+}
+
+.mouth-val {
+    min-width: 36px;
+    text-align: right;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    color: #2f5d4a;
+}
+
+@media (max-width: 720px) {
+    .live2d-body {
+        flex-direction: column;
+    }
+
+    .live2d-preview {
+        width: 100%;
+        max-width: 320px;
+        height: 420px;
+        margin: 0 auto;
+    }
+}
 </style>

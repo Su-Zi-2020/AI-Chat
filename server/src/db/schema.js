@@ -93,4 +93,44 @@ db.exec(`
 }
 
 // 角色卡不再进数据库：人设是 server/person/（persona.yaml + prompt.md + avatar.*，见 services/persona.js）。
-console.log('messages / users / sessions / conversation_state 表已就绪');
+
+// 语料检索库（bili-data 清洗产物入库，用于混合检索 RAG）
+db.exec(`
+    CREATE TABLE IF NOT EXISTS corpus_chunks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source_file TEXT NOT NULL,
+        turn_idx INTEGER NOT NULL DEFAULT 0,
+        tags TEXT NOT NULL DEFAULT '[]',
+        query_text TEXT NOT NULL,
+        answer_text TEXT NOT NULL,
+        bigram_text TEXT NOT NULL DEFAULT '',
+        embedding_json TEXT NOT NULL DEFAULT '[]',
+        created_at INTEGER NOT NULL
+    );
+`);
+
+db.exec(`
+    CREATE VIRTUAL TABLE IF NOT EXISTS corpus_fts USING fts5(
+        chunk_id UNINDEXED,
+        tags,
+        bigram_text
+    );
+`);
+
+// 长期记忆表：支持软删除（valid_until IS NULL 表示当前有效；改口覆盖时填入过期时间戳）
+db.exec(`
+    CREATE TABLE IF NOT EXISTS memories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        content TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'fact', -- preference | fact | promise | relationship
+        importance INTEGER NOT NULL DEFAULT 3, -- 1~5
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        valid_until INTEGER DEFAULT NULL
+    );
+`);
+
+db.exec(`CREATE INDEX IF NOT EXISTS idx_memories_user ON memories (user_id, valid_until);`);
+
+console.log('messages / users / sessions / conversation_state / corpus / memories 表已就绪');

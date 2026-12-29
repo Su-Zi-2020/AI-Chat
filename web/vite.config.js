@@ -14,4 +14,15 @@ export default defineConfig({
       '/api': 'http://localhost:3100',
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (/[\\/]node_modules[\\/](pixi\.js|@pixi|pixi-live2d-display-lipsyncpatch)[\\/]/.test(id)) {
+            return 'live2d-vendor';
+          }
+        },
+      },
+    },
+  },
 });

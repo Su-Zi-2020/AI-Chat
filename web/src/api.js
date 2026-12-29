@@ -28,7 +28,12 @@ export async function fetchConfig() {
     } catch {
         // 后端没起来时用默认值
     }
-    return { maxInputChars: 2000, models: [], model: '' };
+    return {
+        maxInputChars: 2000,
+        models: [],
+        model: '',
+        guest: { enabled: true, ttsEnabled: true, maxHistoryMessages: 20 },
+    };
 }
 
 /** 取历史消息 */
@@ -88,6 +93,21 @@ export async function ttsBlob(text, model, voice) {
     return res.blob();
 }
 
+/** 游客模式语音合成（返回 Blob）；失败抛 ApiError */
+export async function guestTtsBlob(text) {
+    const res = await fetch('/api/tts/guest', {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ text }),
+    });
+
+    if (!res.ok) {
+        const body = await readJson(res);
+        throw new ApiError(body?.message ?? `语音合成失败（HTTP ${res.status}）`, body?.code, res.status);
+    }
+    return res.blob();
+}
+
 /** 当前登录用户；未登录返回 null */
 export async function fetchMe() { // 查登录态
     const res = await fetch('/api/auth/me');
@@ -103,26 +123,49 @@ export async function logout() { // 清服务端 session + cookie
     await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
 }
 
-/**
- * 流式发一句话。
- * 服务端帧格式：{"type":"start"} / {"delta":"…"} / {"type":"done"} / {"type":"error"}
- *
- * @returns {Promise<string>} 完整回复文本
- */
-export async function streamChat({ text, onDelta, signal }) { // 流式对话：返回完整文本，边收边回调
-    const res = await fetch('/api/chat', {
+/** 取当前用户的长期记忆列表 */
+export async function fetchMemories() {
+    const res = await fetch('/api/memories', {
         method: 'POST',
         headers: JSON_HEADERS,
-        body: JSON.stringify({ text }),
+        body: '{}',
+    });
+    const body = await readJson(res);
+    if (!body || body.code !== 0) {
+        throw new ApiError(body?.message ?? `请求失败（HTTP ${res.status}）`, body?.code, res.status);
+    }
+    return body.data.memories ?? [];
+}
+
+/** 遗忘单条长期记忆 */
+export async function deleteMemory(id) {
+    const res = await fetch('/api/memories/delete', {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ id }),
+    });
+    const body = await readJson(res);
+    if (!body || body.code !== 0) {
+        throw new ApiError(body?.message ?? `删除失败（HTTP ${res.status}）`, body?.code, res.status);
+    }
+    return body.data;
+}
+
+/** 内部 SSE 对话流读取与帧解析 */
+async function readChatSse({ url, body, onDelta, onStatus, signal }) {
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify(body),
         signal, // 外部可中断（关页面 / 停止按钮）
     });
 
     // 流式成功时 content-type 是 text/event-stream；
-    // 其他情况（400 / 401 / 502 / 网关错误页）都是"流没开始"，读信封拿 code
+    // 其他情况（400 / 401 / 429 / 502 / 网关错误页）都是"流没开始"，读信封拿 code
     const isStream = (res.headers.get('content-type') ?? '').includes('text/event-stream');
     if (!isStream) {
-        const body = await readJson(res);
-        throw new ApiError(body?.message ?? `请求失败（HTTP ${res.status}）`, body?.code, res.status);
+        const errBody = await readJson(res);
+        throw new ApiError(errBody?.message ?? `请求失败（HTTP ${res.status}）`, errBody?.code, res.status);
     }
 
     if (!res.body) throw new ApiError('响应没有 body，浏览器可能不支持流式', undefined, res.status);
@@ -150,6 +193,9 @@ export async function streamChat({ text, onDelta, signal }) { // 流式对话：
                 // 流已经开始，错误只能靠帧传达
                 throw new ApiError(payload.message ?? '生成中断');
             }
+            if (payload.type === 'status') {
+                onStatus?.(payload);
+            }
             if (payload.delta) {
                 full += payload.delta;
                 onDelta?.(payload.delta); // 交给界面增量渲染
@@ -158,6 +204,37 @@ export async function streamChat({ text, onDelta, signal }) { // 流式对话：
         }
     }
     return full;
+}
+
+/**
+ * 流式发一句话。
+ * 服务端帧格式：{"type":"start"} / {"type":"status",...} / {"delta":"…"} / {"type":"done"} / {"type":"error"}
+ *
+ * @returns {Promise<string>} 完整回复文本
+ */
+export async function streamChat({ text, onDelta, onStatus, signal }) { // 流式对话：返回完整文本，边收边回调
+    return readChatSse({
+        url: '/api/chat',
+        body: { text },
+        onDelta,
+        onStatus,
+        signal,
+    });
+}
+
+/**
+ * 游客模式流式发一句话（无需登录，携带本地 history，服务端零落库）。
+ *
+ * @returns {Promise<string>} 完整回复文本
+ */
+export async function streamGuestChat({ text, history = [], onDelta, onStatus, signal }) {
+    return readChatSse({
+        url: '/api/chat/guest',
+        body: { text, history },
+        onDelta,
+        onStatus,
+        signal,
+    });
 }
 
 /**

@@ -8,7 +8,9 @@
         "db:init": "node src/db/schema.js",
         "db:tables": "node src/db/inspect.js",
         "db:reset": "rm -f data/agent.db data/agent.db-wal data/agent.db-shm && node src/db/schema.js",
-        "eval:persona": "node scripts/eval-persona.js"
+        "corpus:import": "node scripts/import-corpus.js",
+        "eval:persona": "node scripts/eval-persona.js",
+        "test": "node --test --test-isolation=none test/*.test.js"
     },
     "dependencies": {
         "better-sqlite3": "^13.0.3",

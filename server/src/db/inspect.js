@@ -6,14 +6,18 @@ import { getDatabase } from './index.js';
 const db = getDatabase();
 
 const tables = db
-    .prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
+    .prepare(
+        `SELECT name FROM sqlite_master
+         WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'corpus_fts_%'
+         ORDER BY name`,
+    )
     .all();
 
-console.log('\n表名        行数');
-console.log('----------  ----');
+console.log('\n表名                 行数');
+console.log('-------------------  ----');
 for (const { name } of tables) {
     const count = db.prepare(`SELECT COUNT(*) AS c FROM ${name}`).get().c;
-    console.log(`${name.padEnd(11)} ${count}`);
+    console.log(`${name.padEnd(20)} ${count}`);
 }
 
 // 最近 5 条消息，方便确认写入是否生效

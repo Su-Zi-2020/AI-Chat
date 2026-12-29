@@ -1,12 +1,9 @@
-// 角色卡：server/person/ 目录（结构照 LAPLACE Eidolon）。
+// 角色卡：server/person/ 目录。
 //
 //   persona.yaml   identity.*（name / shortName / fans / summary / viewerLine /
-//                  localViewerLine / timezone）+ knowledge.*（facts / gate，暂未用到）
+//                  localViewerLine / timezone）
 //   prompt.md      人设正文（系统提示词）
 //   avatar.png     头像（自动找 avatar.{png,jpg,jpeg,webp}，通过 /api/persona/avatar 提供）
-//   glossary.toml  STT 词表（还没接语音识别，占位）
-//   references/    自拍参考图（还没接自拍，占位）
-//   index/         检索索引（还没接检索，占位）
 //
 // 文件就是唯一来源，改完保存即生效（按 mtime/大小 判断是否变化），不用重启、不用 seed。
 // 解析器仍支持 `## 示例` / `## 末尾复述` 两个保留分段（当前 prompt.md 是 Eidolon 原文，没有它们）。

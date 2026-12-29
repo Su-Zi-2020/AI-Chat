@@ -1,0 +1,25 @@
+{
+  "coreUrl": "/live2d/live2dcubismcore.min.js",
+  "modelUrl": "/live2d/Hiyori/Hiyori.model3.json",
+  "scale": 1.0,
+  "offsetX": 0,
+  "offsetY": 0,
+  "performance": {
+    "maxFps": 30,
+    "maxResolution": 1.5,
+    "backdropBlur": false
+  },
+  "expressions": {
+    "neutral": null,
+    "happy": "F01",
+    "shy": "F02",
+    "sad": "F03",
+    "angry": "F04",
+    "surprised": "F05",
+    "sleepy": "F06"
+  },
+  "motions": {
+    "happy": "TapBody",
+    "surprised": "TapBody"
+  }
+}

@@ -56,6 +56,13 @@ export const config = {
     // 用环境变量 NEWLINE_MODE 切，或改这里。
     newlineMode: process.env.NEWLINE_MODE ?? 'truncate',
 
+    // Embedding 向量模型（用于混合检索 RAG；不配 apiKey 时自动降级本地哈希向量）
+    embedding: {
+        apiKey: process.env.EMBEDDING_API_KEY ?? fileConfig.embedding?.apiKey ?? '',
+        baseUrl: (process.env.EMBEDDING_BASE_URL ?? fileConfig.embedding?.baseUrl ?? 'https://api.siliconflow.cn/v1').replace(/\/+$/, ''),
+        model: process.env.EMBEDDING_MODEL ?? fileConfig.embedding?.model ?? 'BAAI/bge-m3',
+    },
+
     // TTS（Fish Audio）：没有配置 key 时 /api/tts 返回 503，不影响文字聊天
     tts: {
         apiUrl: (process.env.FISH_API_URL ?? 'https://api.fish.audio').replace(/\/+$/, ''),
@@ -112,5 +119,20 @@ export const config = {
         callbackUrl: process.env.GITHUB_CALLBACK_URL
             ?? fileConfig.github?.callbackUrl
             ?? 'http://localhost:5174/api/auth/github/callback',
+    },
+
+    // 游客模式配置（全部支持环境变量覆盖）
+    guest: {
+        // 游客请求允许携带的历史消息条数上限（10 轮 = 20 条）
+        maxHistoryMessages: Number(process.env.GUEST_MAX_HISTORY_MESSAGES ?? 20),
+        // 游客 history 所有消息的字符总上限（防 token 轰炸）
+        maxHistoryTotalChars: Number(process.env.GUEST_MAX_HISTORY_CHARS ?? 16000),
+        // 游客对话按 IP 限流（每分钟 / 每日）
+        chatMaxPerMin: Number(process.env.GUEST_CHAT_MAX_PER_MIN ?? 6),
+        chatMaxPerDay: Number(process.env.GUEST_CHAT_MAX_PER_DAY ?? 30),
+        // 游客 TTS 开关与按 IP 限流（每分钟 / 每日）
+        ttsEnabled: (process.env.GUEST_TTS_ENABLED ?? 'true') !== 'false',
+        ttsMaxPerMin: Number(process.env.GUEST_TTS_MAX_PER_MIN ?? 5),
+        ttsMaxPerDay: Number(process.env.GUEST_TTS_MAX_PER_DAY ?? 20),
     },
 };

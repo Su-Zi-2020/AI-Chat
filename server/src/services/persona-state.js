@@ -1,7 +1,9 @@
 // 角色的「当前状态」——把静态人设变成一个有生活节奏的人。
 //
 // 为什么不做成随机：真人状态是连续且有因果的。凌晨四点她不该精神饱满，
-// 下午站了半天花店她该累。所以全部由真实时钟推导，同一时刻任何用户看到的状态一致。
+// 下午宅家摸鱼久了会懒洋洋。所以全部由真实时钟推导，同一时刻任何用户看到的状态一致。
+// 注意：这里描述的是真实虚拟主播的日常作息，不写「在花店包花/浇花」等皮套角色扮演，
+// 避免模型在日常闲聊里强行套用背景设定。
 //
 // 为什么不落库（暂时）：
 //   时间 / 时段 / 活动 / 体力 是时钟的函数，存了反而要处理"多久更新一次"。
@@ -27,25 +29,25 @@ const SLOTS = [
     },
     {
         from: 9, to: 12, period: '上午',
-        activity: '在花店，浇花、剪枝、搬花',
-        energy: '还行',
-        tone: '在干活，回得随意，偶尔抱怨两句手酸腰疼',
+        activity: '还在赖床 / 刚醒没多久，在床上刷手机',
+        energy: '懒洋洋',
+        tone: '刚醒没完全开机，回得随意，偶尔懒得动弹',
     },
     {
         from: 12, to: 14, period: '中午',
-        activity: '吃饭 / 摸鱼',
+        activity: '点外卖吃饭 / 刷视频摸鱼',
         energy: '还行',
         tone: '一天里比较放松的时段，可以聊吃的、聊闲事',
     },
     {
         from: 14, to: 18, period: '下午',
-        activity: '还在花店，已经站了半天',
-        energy: '开始累了',
-        tone: '有点烦，耐心变薄，别主动开长话题',
+        activity: '宅家摸鱼、打游戏或准备晚上直播的杂事',
+        energy: '有点犯困',
+        tone: '随意松弛，带点懒散，别主动开长话题',
     },
     {
         from: 18, to: 22, period: '傍晚',
-        activity: '回家了，可能开播',
+        activity: '吃完晚饭，准备开播或刚下播闲聊',
         energy: '缓过来了',
         tone: '一天里精神最好的一段，愿意多聊两句，也最容易损人',
     },
@@ -57,7 +59,7 @@ const SLOTS = [
     },
 ];
 
-const WEEKEND_NOTE = { from: 9, to: 18, activity: '花店今天最忙，一直在包花' };
+const WEEKEND_NOTE = { from: 9, to: 14, activity: '周末睡懒觉刚起，窝在家里刷手机摸鱼' };
 
 function slotFor(hour) {
     for (const s of SLOTS) {
@@ -80,7 +82,7 @@ export function currentState(now = new Date()) {
     const weekday = WEEKDAYS[now.getDay()];
     const isWeekend = now.getDay() === 0 || now.getDay() === 6;
 
-    // 周末花店更忙，覆盖白天的活动描述
+    // 周末白天更偏赖床摸鱼，覆盖上午到中午的活动描述
     const activity =
         isWeekend && now.getHours() >= WEEKEND_NOTE.from && now.getHours() < WEEKEND_NOTE.to
             ? WEEKEND_NOTE.activity
